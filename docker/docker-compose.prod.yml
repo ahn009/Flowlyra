@@ -1,0 +1,139 @@
+# Production compose. Only nginx publishes host ports; backend/frontend are
+# reachable only on the compose network (publishing the backend directly
+# would bypass the proxy and make forwarded-IP headers spoofable).
+# Required environment: POSTGRES_PASSWORD, REDIS_PASSWORD, SECRET_KEY.
+# Optional: CORS_ORIGINS, API_BASE_URL, FRONTEND_BASE_URL, ENCRYPTION_KEY,
+# STRIPE_*, SENTRY_DSN, PUSH_VAPID_* (see ../.env.example for the full list;
+# add any others your deployment needs to the environment blocks below).
+services:
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: flowlyra
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
+      POSTGRES_DB: flowlyra
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flowlyra"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: >
+      redis-server --appendonly yes
+      --maxmemory 256mb --maxmemory-policy allkeys-lru
+      --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    command: >
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    environment: &backend-env
+      DATABASE_URL: "postgresql+asyncpg://flowlyra:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/flowlyra"
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/0"
+      CELERY_BROKER_URL: "redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/1"
+      CELERY_RESULT_BACKEND: "redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/2"
+      SECRET_KEY: "${SECRET_KEY:?SECRET_KEY is required}"
+      ENCRYPTION_KEY: "${ENCRYPTION_KEY:-}"
+      ENVIRONMENT: production
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost}"
+      API_BASE_URL: "${API_BASE_URL:-http://localhost}"
+      FRONTEND_BASE_URL: "${FRONTEND_BASE_URL:-http://localhost}"
+      # nginx (on the compose network) overwrites X-Forwarded-For with the
+      # real client address; trust forwarded headers only from the Docker
+      # bridge ranges so direct callers cannot spoof their IP.
+      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-172.16.0.0/12}"
+      STRIPE_SECRET_KEY: "${STRIPE_SECRET_KEY:-}"
+      STRIPE_WEBHOOK_SECRET: "${STRIPE_WEBHOOK_SECRET:-}"
+      SENTRY_DSN: "${SENTRY_DSN:-}"
+      PUSH_VAPID_PUBLIC_KEY: "${PUSH_VAPID_PUBLIC_KEY:-}"
+      PUSH_VAPID_PRIVATE_KEY: "${PUSH_VAPID_PRIVATE_KEY:-}"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  worker:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=4
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment: *backend-env
+
+  beat:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: celery -A app.workers.celery_app beat --loglevel=info
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment: *backend-env
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: "${API_BASE_URL:-/api/v1}"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "80:80"
+      # 443 is published for the TLS server block in nginx.prod.conf, which
+      # is commented out until you supply certificates (see that file).
+      - "443:443"
+    volumes:
+      - ./nginx.prod.conf:/etc/nginx/conf.d/default.conf:ro
+      - certdata:/etc/letsencrypt:ro
+    depends_on:
+      - backend
+      - frontend
+
+volumes:
+  pgdata:
+  redisdata:
+  certdata:

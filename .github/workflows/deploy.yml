@@ -1,0 +1,48 @@
+name: Deploy FlowLyra
+
+# Deploy-only workflow. Pull-request and push checks (backend tests,
+# frontend/widget typecheck, tests, builds) live in ci.yml; this workflow
+# only builds images and deploys from main. Note it does not wait for the
+# CI workflow — protect main with required status checks if you want
+# deploys gated on green CI.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker images
+        run: |
+          docker build -f docker/Dockerfile.backend -t flowlyra-backend:latest backend
+          docker build -t flowlyra-frontend:latest frontend
+          docker build -t flowlyra-widget:latest widget
+      - name: Push backend image
+        env:
+          REGISTRY_URL: ${{ secrets.REGISTRY_URL }}
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        if: env.REGISTRY_URL != ''
+        run: |
+          echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY_URL" -u "$REGISTRY_USERNAME" --password-stdin
+          docker tag flowlyra-backend:latest "$REGISTRY_URL/flowlyra-backend:${{ github.sha }}"
+          docker push "$REGISTRY_URL/flowlyra-backend:${{ github.sha }}"
+      - name: Deploy to DigitalOcean App Platform
+        env:
+          DIGITALOCEAN_ACCESS_TOKEN: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+          DIGITALOCEAN_APP_ID: ${{ secrets.DIGITALOCEAN_APP_ID }}
+        if: env.DIGITALOCEAN_ACCESS_TOKEN != '' && env.DIGITALOCEAN_APP_ID != ''
+        uses: digitalocean/app_action/deploy@v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+          app_id: ${{ secrets.DIGITALOCEAN_APP_ID }}
