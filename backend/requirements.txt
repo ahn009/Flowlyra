@@ -23,7 +23,7 @@ SQLAlchemy==2.0.31
 uvicorn[standard]==0.30.5
 pywebpush==2.0.3
 pyotp==2.9.0
-qrcode[pil]==7.4.2
+qrcode[pil]==8.2
 python3-saml==1.16.0
 authlib==1.9.1
 cryptography==51.0.1
