@@ -4,7 +4,10 @@ Verification date: 2026-12-16
 
 Repository: [ahn009/Flowlyra](https://github.com/ahn009/Flowlyra)
 
-Inspected branch: local `main` at `46f32f6`; stabilization changes remain local and uncommitted.
+Source baseline: `main` at `46f32f6`
+
+Verified stabilization commit: `71a5036` on
+`stabilization/final-blocker-resolution` (pushed to origin).
 
 ## Summary
 
@@ -15,8 +18,10 @@ remediation, and exercised the local frontend and widget checks. The project is
 database upgrades were not verified, backend coverage remains 50%, and external
 credential/provider configuration still needs maintainer review.
 
-The existing local changes were preserved. No remote branch, pull request,
-repository setting, tag, or release was changed.
+The existing local changes were preserved and pushed on the separate
+stabilization branch. `main`, repository settings, tags, and releases were not
+changed. A pull request could not be created because GitHub API access failed;
+see the remote status below.
 
 ## Verification results
 
@@ -89,9 +94,13 @@ repository setting, tag, or release was changed.
   historical: main CI run **49367618234** for `46f32f6` was cancelled during
   backend pytest; frontend/widget jobs passed. Deploy run **49367618267** built
   images but skipped image push and deployment.
+- `git push` succeeded for `stabilization/final-blocker-resolution`; a remote
+  ref check confirmed commit `71a5036` and that `main` remains at `46f32f6`.
+  `gh pr create` and later GitHub API checks failed with API connection/DNS
+  errors. No PR was created, so no CI run for this branch is available to
+  report.
 - Current CI, open Dependabot PRs, alerts, and repository security/ruleset
-  settings remain unverified. No remote result is claimed for this local
-  revision.
+  settings remain unverified. No current CI result is claimed.
 
 ## Security changes and owner actions
 
@@ -137,8 +146,10 @@ full-stack workflow is still needed.
 1. Reauthenticate GitHub CLI with `gh auth login -h github.com`, then inspect
    `gh run list --repo ahn009/Flowlyra` and `gh pr list --repo ahn009/Flowlyra
    --state open`. Review each dependency diff and its CI before merging.
-2. Push the reviewed stabilization branch and open a pull request against
-   `main`; require CI checks. No push or PR was performed here.
+2. Open a pull request against `main` at
+   <https://github.com/ahn009/Flowlyra/pull/new/stabilization/final-blocker-resolution>,
+   then require and monitor CI checks. The branch is already pushed; PR
+   creation failed because GitHub API DNS was unavailable.
 3. Review GitHub Security settings for dependency graph, Dependabot alerts and
    updates, private vulnerability reporting, secret scanning/push protection
    where supported, and proportional branch rules. No remote settings were
