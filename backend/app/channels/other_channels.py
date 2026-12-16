@@ -111,13 +111,13 @@ class TwitterAdapter(ChannelAdapter):
             mid = event.get("id")
             sender_info = (body.get("users", {}) or {}).get(sender_id, {})
             sender_name = sender_info.get("name") or sender_info.get("screen_name")
-            common = dict(
-                external_user_id=sender_id,
-                external_thread_id=sender_id,
-                external_message_id=mid,
-                sender_name=sender_name,
-                raw=event,
-            )
+            common = {
+                "external_user_id": sender_id,
+                "external_thread_id": sender_id,
+                "external_message_id": mid,
+                "sender_name": sender_name,
+                "raw": event,
+            }
             attachment = msg_data.get("message_data", {}).get("attachment", {})
             if attachment.get("type") == "media":
                 media_url = attachment.get("media", {}).get("media_url_https")
@@ -177,12 +177,12 @@ class LineAdapter(ChannelAdapter):
             msg = event.get("message", {})
             mid = msg.get("id")
             msg_type = msg.get("type", "text")
-            common = dict(
-                external_user_id=user_id,
-                external_thread_id=user_id,
-                external_message_id=mid,
-                raw={**event, "_reply_token": reply_token},
-            )
+            common = {
+                "external_user_id": user_id,
+                "external_thread_id": user_id,
+                "external_message_id": mid,
+                "raw": {**event, "_reply_token": reply_token},
+            }
             if msg_type == "text":
                 out.append(InboundMessage(content=msg.get("text", ""), **common))
             elif msg_type in ("image", "video", "audio", "file"):
@@ -243,13 +243,13 @@ class ViberAdapter(ChannelAdapter):
         msg = body.get("message", {})
         msg_type = msg.get("type", "text")
         mid = str(body.get("message_token", ""))
-        common = dict(
-            external_user_id=user_id,
-            external_thread_id=user_id,
-            external_message_id=mid,
-            sender_name=name,
-            raw=body,
-        )
+        common = {
+            "external_user_id": user_id,
+            "external_thread_id": user_id,
+            "external_message_id": mid,
+            "sender_name": name,
+            "raw": body,
+        }
         if msg_type == "text":
             return [InboundMessage(content=msg.get("text", ""), **common)]
         if msg_type in ("picture", "video", "file"):

@@ -1,6 +1,9 @@
 from typing import Any
+
 import stripe
+
 from app.integrations.base import IntegrationProvider
+
 
 class StripeIntegrationProvider(IntegrationProvider):
     provider = "stripe"

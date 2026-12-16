@@ -36,7 +36,7 @@ python -m scripts.seed_dev   # local dev data only; seeded login in README
 uvicorn app.main:app --reload --port 8000
 ```
 
-**Frontend** (Node.js 20+):
+**Frontend** (Node.js 20.19+):
 
 ```bash
 cd frontend
@@ -45,7 +45,7 @@ npm install
 npm run dev            # http://localhost:5173
 ```
 
-**Widget** (Node.js 20+):
+**Widget** (Node.js 20.19+):
 
 ```bash
 cd widget

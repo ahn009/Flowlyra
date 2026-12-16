@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime
 from typing import Annotated
-import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import func, or_, select
@@ -377,7 +377,7 @@ async def list_tags(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> list[dict]:
     org = (await db.execute(select(Organization).where(Organization.id == user.organization_id))).scalar_one()
-    defined = list(((org.feature_flags or {}).get("chat_tags") or []))
+    defined = list((org.feature_flags or {}).get("chat_tags") or [])
     usage_rows = (
         await db.execute(
             select(func.unnest(Chat.tags).label("tag"), func.count())

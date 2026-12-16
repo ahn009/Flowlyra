@@ -1,15 +1,11 @@
 import uuid
 
 import pytest
-from sqlalchemy import select
 
 from app.models.api_key import ApiKey
-from app.models.chat import Chat
 from app.models.canned_response import CannedResponse
 from app.models.contact import Contact
 from app.models.routing_rule import RoutingRule
-from app.models.session import Session
-from app.models.ticket import Ticket
 from app.models.user import User
 from app.models.webhook import Webhook
 from tests.test_chats import _make_chat

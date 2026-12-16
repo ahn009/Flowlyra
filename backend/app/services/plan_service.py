@@ -6,7 +6,8 @@ All gates accept the current Organization (or TokenUser via lookup) and raise
 
 from __future__ import annotations
 
-from typing import Annotated, Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from sqlalchemy import func, select

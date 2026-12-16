@@ -1,18 +1,20 @@
-from datetime import UTC, datetime
 import hmac
 import logging
 import uuid
+from datetime import UTC, datetime
 
 import socketio
+from fastapi import HTTPException
+from jwt import PyJWTError
 from sqlalchemy import func, select
 
 from app.config import get_settings
 from app.db.redis import get_redis
 from app.db.session import AsyncSessionLocal
 from app.middleware.auth import verify_socket_token
+from app.models.analytics_event import AnalyticsEvent
 from app.models.chat import Chat
 from app.models.contact import Contact
-from app.models.analytics_event import AnalyticsEvent
 from app.models.gaps import AgentAvailabilityLog, ChatMoment
 from app.models.message import Message
 from app.models.session import Session
@@ -115,7 +117,7 @@ async def connect(sid: str, environ: dict, auth: dict | None = None) -> bool:
     if token:
         try:
             user = await verify_socket_token(token)
-        except Exception:
+        except (HTTPException, PyJWTError, KeyError, TypeError, ValueError):
             return False
         await sio.save_session(sid, {"kind": "agent", "user": user.model_dump(mode="json")})
         await sio.enter_room(sid, f"org:{user.organization_id}")
@@ -190,7 +192,7 @@ async def chat_start(sid: str, data: dict) -> None:
                 from app.workers.ai_worker import get_agent_suggestions
 
                 get_agent_suggestions.delay(str(chat.id), message.content or "", str(chat.organization_id))
-    except Exception as exc:
+    except Exception:
         logger.exception("socket handler failed")
         await emit_error(sid, "Request failed")
 
@@ -273,7 +275,7 @@ async def chat_message(sid: str, data: dict) -> None:
                 from app.workers.ai_worker import get_agent_suggestions
 
                 get_agent_suggestions.delay(str(chat.id), message.content or "", str(chat.organization_id))
-    except Exception as exc:
+    except Exception:
         logger.exception("socket handler failed")
         await emit_error(sid, "Request failed")
 
@@ -391,7 +393,7 @@ async def visitor_url_update(sid: str, data: dict) -> None:
         return
     try:
         chat_id = _to_uuid(chat_id_raw)
-    except Exception:
+    except ValueError:
         return
     url = str(data.get("url") or "").strip()
     if not url:

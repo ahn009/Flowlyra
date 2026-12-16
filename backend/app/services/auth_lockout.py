@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
@@ -10,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.db.redis import get_redis, ns
 from app.models.user import User
+
+logger = logging.getLogger(__name__)
 
 
 def _as_aware(value: datetime | None) -> datetime | None:
@@ -45,8 +48,8 @@ async def register_failure(db: AsyncSession, user: User | None, *, ip_address: s
                 raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many login attempts")
         except HTTPException:
             raise
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception:
+            logger.warning("IP-based login lockout counter unavailable", exc_info=True)
     if user is None:
         return
     user.failed_login_count = (user.failed_login_count or 0) + 1

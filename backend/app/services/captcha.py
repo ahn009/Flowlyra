@@ -9,7 +9,6 @@ import httpx
 from app.config import get_settings
 from app.models.organization import Organization
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -33,9 +32,7 @@ async def verify_captcha_token(org: Organization, token: str, *, remote_ip: str 
         return False
     if not secret:
         # No secret configured → fail-open in dev, fail-closed in prod-ish env.
-        if settings.environment.lower() in {"production", "staging"}:
-            return False
-        return True
+        return settings.environment.lower() not in {"production", "staging"}
     data = {"secret": secret, "response": token}
     if remote_ip:
         data["remoteip"] = remote_ip

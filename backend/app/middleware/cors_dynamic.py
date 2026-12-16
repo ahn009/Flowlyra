@@ -36,6 +36,6 @@ class DynamicCorsMiddleware(BaseHTTPMiddleware):
                 if row and origin in (row.get("origins") or []):
                     response.headers["access-control-allow-origin"] = origin
                     response.headers["vary"] = "origin"
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.exception("dynamic CORS lookup failed")
         return response

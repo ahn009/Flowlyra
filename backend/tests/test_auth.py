@@ -1,11 +1,4 @@
 import pytest
-import jwt
-
-from app.config import get_settings
-from app.middleware.auth import ALGORITHM, create_token
-from app.models.organization import Organization
-from app.models.user import User
-
 
 pytestmark = pytest.mark.asyncio
 

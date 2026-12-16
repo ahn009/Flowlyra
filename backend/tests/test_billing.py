@@ -5,7 +5,6 @@ import pytest
 import stripe
 from sqlalchemy import select
 
-from app.models.organization import Organization
 from app.models.subscription import Subscription
 
 pytestmark = pytest.mark.asyncio

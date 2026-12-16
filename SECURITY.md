@@ -15,11 +15,17 @@ promptly when security fixes land.
 ## Reporting a vulnerability
 
 Please report security vulnerabilities **privately** using GitHub's private
-vulnerability reporting:
+vulnerability reporting, when it is enabled for the repository:
 
 1. Go to the repository's **Security** tab.
 2. Choose **Report a vulnerability**.
 3. Fill in the advisory form with the details below.
+
+Repository owners should enable private vulnerability reporting in the
+repository's **Settings → Code security and analysis**. Its current remote
+setting could not be verified during the 2026-12-15 review. If the private
+report option is unavailable, contact the maintainer privately through their
+GitHub profile; do not file a public issue or PR.
 
 Do not open a public issue, pull request, or discussion for a security
 problem, and please do not disclose it publicly until a fix is available.

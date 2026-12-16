@@ -1,6 +1,9 @@
 from typing import Any
+
 import httpx
+
 from app.integrations.base import IntegrationProvider
+
 
 class GoogleAnalyticsProvider(IntegrationProvider):
     provider = "google_analytics"

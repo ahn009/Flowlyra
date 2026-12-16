@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import pytest
 from fastapi import HTTPException
@@ -6,7 +6,11 @@ from fastapi import HTTPException
 from app.middleware.auth import create_token
 from app.models.subscription import Subscription
 from app.models.user import User
-from app.services.plan_service import get_org_plan, assert_seat_available, assert_under_limit
+from app.services.plan_service import (
+    assert_seat_available,
+    assert_under_limit,
+    get_org_plan,
+)
 
 pytestmark = pytest.mark.asyncio
 

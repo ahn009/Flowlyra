@@ -1,10 +1,10 @@
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
-import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import PlainTextResponse
-from sqlalchemy import and_, desc, func, or_, select
+from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.redis import get_redis
@@ -22,15 +22,20 @@ from app.schemas.chat import (
     ChatDetail,
     ChatOut,
     ChatUpdate,
-    MessageUpdateRequest,
     MessageOut,
+    MessageUpdateRequest,
     NoteRequest,
     ReactionRequest,
     SnoozeRequest,
     TagRequest,
     TransferRequest,
 )
-from app.services.chat_service import add_message, convert_to_ticket, get_chat, search_chats
+from app.services.chat_service import (
+    add_message,
+    convert_to_ticket,
+    get_chat,
+    search_chats,
+)
 from app.services.email_service import send_email
 from app.services.sales_service import chat_revenue_summary, contact_ltv, contact_scores
 from app.services.webhook_events import CHAT_RESOLVED
@@ -395,7 +400,7 @@ async def chats_with_contact_data(db: AsyncSession, chats: list[Chat]) -> list[d
     return rows
 
 
-@router.get("/{chat_id}/messages")
+@router.get("/{chat_id}/messages", response_model=list[MessageOut])
 async def messages(
     chat_id: uuid.UUID,
     user: Annotated[TokenUser, Depends(current_user)],

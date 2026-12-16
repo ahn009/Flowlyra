@@ -104,7 +104,7 @@ async def update_category(
 ) -> KBCategory:
     category = await _get_category_for_org(db, category_id, user.organization_id)
     data = payload.model_dump(exclude_unset=True)
-    if "slug" in data and data["slug"]:
+    if data.get("slug"):
         data["slug"] = await unique_category_slug(
             db, organization_id=user.organization_id, base=data["slug"], exclude_id=category.id
         )
@@ -226,7 +226,7 @@ async def update_article(
     change_summary = data.pop("change_summary", None)
     if new_status and new_status not in VALID_STATUSES:
         raise HTTPException(status_code=422, detail="Invalid status")
-    if "slug" in data and data["slug"]:
+    if data.get("slug"):
         data["slug"] = await unique_article_slug(
             db,
             organization_id=user.organization_id,

@@ -1,6 +1,6 @@
 """Subscription model — tracks Stripe subscription state per organization."""
-from datetime import datetime
 import uuid
+from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID

@@ -21,8 +21,9 @@ async def test_emit_to_rooms_publishes_each_room(monkeypatch):
 
 async def test_mark_read_socket_event_structure(monkeypatch):
     """Verify the chat:mark_read handler emits chat:messages:read."""
-    from app import socket_manager
     from unittest.mock import AsyncMock
+
+    from app import socket_manager
 
     emit = AsyncMock()
     monkeypatch.setattr(socket_manager.sio, "emit", emit)

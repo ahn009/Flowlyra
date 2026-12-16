@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import re
-from typing import Iterable
+from collections.abc import Iterable
 
-from sqlalchemy import ColumnElement, or_, func
+from sqlalchemy import ColumnElement, func, or_
 
 _WHITESPACE = re.compile(r"\s+")
 

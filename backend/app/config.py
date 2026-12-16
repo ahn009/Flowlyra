@@ -1,5 +1,5 @@
-from functools import lru_cache
 import json
+from functools import lru_cache
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -112,6 +112,7 @@ class Settings(BaseSettings):
     webrtc_turn_url: str = ""
     webrtc_turn_username: str = ""
     webrtc_turn_credential: str = ""
+    webrtc_turn_shared_secret: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -120,6 +121,10 @@ class Settings(BaseSettings):
         if self.environment.lower() in {"production", "staging"}:
             if self.secret_key == "change-me-to-64-random-chars-in-production" or len(self.secret_key) < 32:
                 raise ValueError("SECRET_KEY must be set to a strong value in production/staging environments")
+            if self.webrtc_turn_url and not self.webrtc_turn_shared_secret:
+                raise ValueError("WEBRTC_TURN_SHARED_SECRET is required when TURN is enabled in production/staging")
+            if self.webrtc_turn_shared_secret and len(self.webrtc_turn_shared_secret) < 32:
+                raise ValueError("WEBRTC_TURN_SHARED_SECRET must contain at least 32 characters")
         return self
 
     @property

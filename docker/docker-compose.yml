@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:15-alpine
+    image: pgvector/pgvector:pg15
     environment:
       POSTGRES_DB: chatflow
       POSTGRES_USER: cf_user
@@ -37,7 +37,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: sh -c "alembic upgrade head && python -m scripts.seed_dev && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    command: sh -c "python -m scripts.bootstrap_database && alembic upgrade head && python -m scripts.seed_dev && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     volumes:
       - ../backend:/app
     healthcheck:
@@ -52,6 +52,8 @@ services:
       dockerfile: ../docker/Dockerfile.backend
     env_file: ../.env
     depends_on:
+      backend:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       redis:

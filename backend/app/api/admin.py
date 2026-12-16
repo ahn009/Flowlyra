@@ -1,7 +1,7 @@
-from typing import Annotated, Any
-from datetime import datetime
-import uuid
 import re
+import uuid
+from datetime import datetime
+from typing import Annotated, Any
 
 from celery.exceptions import TimeoutError as CeleryTimeoutError
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -11,8 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.middleware.auth import TokenUser, require_role
-from app.models.chat import Chat
 from app.models.canned_response import CannedResponse
+from app.models.chat import Chat
 from app.models.chat_widget import ChatWidget
 from app.models.organization import Organization
 from app.models.proactive_trigger import ProactiveTrigger
@@ -258,7 +258,7 @@ async def list_tags(user: AdminUser, db: AsyncSession = Depends(get_db)) -> list
     org = (
         await db.execute(select(Organization).where(Organization.id == user.organization_id))
     ).scalar_one()
-    defined = list(((org.feature_flags or {}).get("chat_tags") or []))
+    defined = list((org.feature_flags or {}).get("chat_tags") or [])
     usage_rows = (
         await db.execute(
             select(func.unnest(Chat.tags).label("tag"), func.count())
@@ -289,7 +289,7 @@ async def create_or_update_tag(payload: dict, user: AdminUser, db: AsyncSession 
     org = (
         await db.execute(select(Organization).where(Organization.id == user.organization_id))
     ).scalar_one()
-    tags = list(((org.feature_flags or {}).get("chat_tags") or []))
+    tags = list((org.feature_flags or {}).get("chat_tags") or [])
     updated = False
     for tag in tags:
         if isinstance(tag, dict) and str(tag.get("key")) == key:
@@ -312,7 +312,7 @@ async def delete_tag(tag_key: str, user: AdminUser, db: AsyncSession = Depends(g
         await db.execute(select(Organization).where(Organization.id == user.organization_id))
     ).scalar_one()
     key = _slugify_tag(tag_key)
-    tags = list(((org.feature_flags or {}).get("chat_tags") or []))
+    tags = list((org.feature_flags or {}).get("chat_tags") or [])
     tags = [item for item in tags if not (isinstance(item, dict) and str(item.get("key")) == key)]
     flags = dict(org.feature_flags or {})
     flags["chat_tags"] = tags

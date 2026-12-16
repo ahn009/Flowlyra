@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 from app.config import get_settings
 
@@ -100,8 +101,8 @@ class AIProvider:
             kwargs["response_format"] = {"type": "json_object"}
         try:
             resp = await client.chat.completions.create(**kwargs)
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("openai chat failed err=%s", exc)
+        except Exception as exc:
+            logger.exception("openai chat failed")
             raise AIProviderError(str(exc)) from exc
         return resp.choices[0].message.content or ""
 
@@ -131,8 +132,8 @@ class AIProvider:
                 max_tokens=max_tokens,
                 timeout=self.settings.ai_request_timeout,
             )
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("anthropic chat failed err=%s", exc)
+        except Exception as exc:
+            logger.exception("anthropic chat failed")
             raise AIProviderError(str(exc)) from exc
         parts = [b.text for b in resp.content if getattr(b, "type", "") == "text"]
         return "\n".join(parts).strip()

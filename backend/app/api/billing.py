@@ -155,7 +155,7 @@ async def stripe_webhook(request: Request, db: AsyncSession = Depends(get_db)) -
         raise HTTPException(status_code=503, detail="Stripe webhook secret not configured")
     try:
         event = stripe.Webhook.construct_event(payload, sig, settings.stripe_webhook_secret)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(status_code=400, detail="Invalid Stripe webhook signature") from exc
     await billing_service.handle_webhook_event(db, event)
     return {"received": True}

@@ -1,9 +1,9 @@
-from datetime import UTC, datetime, timedelta
 import hmac
 import html as html_lib
 import json
 import secrets
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import or_, select
@@ -12,15 +12,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.db.redis import get_redis, ns
 from app.db.session import get_db
+from app.middleware.auth import hash_auth_token
 from app.models.analytics_event import AnalyticsEvent
 from app.models.contact import Contact
 from app.models.organization import Organization
 from app.models.polish import MarketingPost, StatusIncident
 from app.models.ticket import Ticket, TicketComment, TicketPortalToken
 from app.schemas.public import ContactRequest
-from app.schemas.ticket import InboundEmailPayload, PortalTicketCreate, PortalTicketReply, TicketOut
+from app.schemas.ticket import (
+    InboundEmailPayload,
+    PortalTicketCreate,
+    PortalTicketReply,
+    TicketOut,
+)
 from app.services.email_service import send_email
-from app.middleware.auth import hash_auth_token
 from app.services.ticket_service import create_ticket, log_ticket_activity
 
 router = APIRouter(prefix="/public", tags=["public"])
@@ -202,14 +207,13 @@ async def inbound_email(payload: InboundEmailPayload, request: Request, db: Asyn
     if org is None:
         return {"ok": True, "created": False}
 
-    # When the org has configured an inbound secret, the mail provider must
-    # present it; without this anyone can spoof tickets/comments by slug.
-    # Orgs should set inbound_email_secret (Admin -> org settings) before
-    # enabling inbound email.
-    if org.inbound_email_secret:
-        presented = request.headers.get("x-flowlyra-inbound-secret") or ""
-        if not hmac.compare_digest(presented, org.inbound_email_secret):
-            raise HTTPException(status_code=401, detail="Invalid inbound secret")
+    # Fail closed when the provider secret has not been configured. An
+    # organization slug is public and cannot authenticate inbound mail.
+    if not org.inbound_email_secret:
+        raise HTTPException(status_code=503, detail="Inbound email is not configured")
+    presented = request.headers.get("x-flowlyra-inbound-secret") or ""
+    if not hmac.compare_digest(presented, org.inbound_email_secret):
+        raise HTTPException(status_code=401, detail="Invalid inbound secret")
 
     contact = (
         await db.execute(
@@ -242,6 +246,9 @@ async def inbound_email(payload: InboundEmailPayload, request: Request, db: Asyn
         ticket = Ticket(
             organization_id=org.id,
             contact_id=contact.id,
+            # Keep inbound ticket creation consistent with create_ticket and
+            # portable to test databases that do not implement Identity.
+            ticket_number=uuid.uuid4().int % 1_000_000_000,
             subject=payload.subject or "Email ticket",
             description=payload.body_text,
             status="open",
@@ -446,7 +453,9 @@ async def shared_report(token: str, db: AsyncSession = Depends(get_db)) -> dict:
     org_id_raw = str(payload.get("organization_id") or "")
     if not org_id_raw:
         raise HTTPException(status_code=404, detail="Shared report is invalid")
-    from app.api.analytics import _report_rows_for_org  # local import to avoid circular dependency at module load
+    from app.api.analytics import (
+        _report_rows_for_org,  # local import to avoid circular dependency at module load
+    )
 
     rows = await _report_rows_for_org(report, uuid.UUID(org_id_raw), db)
     return {

@@ -1,9 +1,12 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
+
 import httpx
 from sqlalchemy import select
+
 from app.integrations.base import IntegrationProvider
 from app.models.contact import Contact
+
 
 class SalesforceProvider(IntegrationProvider):
     provider = "salesforce"

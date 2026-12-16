@@ -17,7 +17,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.security import SecurityEvent
 from app.models.user import User
 
-
 logger = logging.getLogger(__name__)
 
 

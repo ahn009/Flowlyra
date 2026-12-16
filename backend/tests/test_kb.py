@@ -2,10 +2,20 @@
 
 import uuid
 
-import pytest
-
-from app.models import KBArticle, KBArticleComment, KBArticleFeedback, KBArticleRevision, KBArticleView, KBCategory
-from app.schemas.kb import KBArticleCreate, KBArticleUpdate, KBCategoryCreate, KBFeedbackCreate
+from app.models import (
+    KBArticle,
+    KBArticleComment,
+    KBArticleFeedback,
+    KBArticleRevision,
+    KBArticleView,
+    KBCategory,
+)
+from app.schemas.kb import (
+    KBArticleCreate,
+    KBArticleUpdate,
+    KBCategoryCreate,
+    KBFeedbackCreate,
+)
 from app.services.kb_service import (
     apply_status_transition,
     deserialize_related_ids,

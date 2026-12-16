@@ -55,6 +55,6 @@ class AuditMiddleware(BaseHTTPMiddleware):
                 path=path,
                 status_code=response.status_code,
             )
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.exception("audit middleware persist failed path=%s", path)
         return response

@@ -1,10 +1,10 @@
-from datetime import UTC, datetime
+import re
 import secrets
 import uuid
-import re
+from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.chat import Chat
@@ -15,7 +15,12 @@ from app.models.session import Session
 from app.models.ticket import Ticket
 from app.services.analytics_service import log_event
 from app.services.routing_service import route_chat
-from app.services.webhook_events import CHAT_MESSAGE_NEW, CHAT_STARTED, CONTACT_CREATED, CONTACT_UPDATED
+from app.services.webhook_events import (
+    CHAT_MESSAGE_NEW,
+    CHAT_STARTED,
+    CONTACT_CREATED,
+    CONTACT_UPDATED,
+)
 from app.services.webhook_service import dispatch_event
 
 CARD_RE = re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)")
@@ -47,8 +52,6 @@ async def create_or_resume_session(
     session_token: str | None,
     current_url: str | None,
     referrer: str | None,
-    email: str | None = None,
-    full_name: str | None = None,
     ip_address: str | None = None,
 ) -> tuple[Session, Chat | None]:
     session = None
@@ -56,17 +59,9 @@ async def create_or_resume_session(
         session = (
             await db.execute(select(Session).where(Session.session_token == session_token, Session.organization_id == org.id))
         ).scalar_one_or_none()
-    contact = None
-    if email:
-        contact = (await db.execute(select(Contact).where(Contact.organization_id == org.id, Contact.email == email))).scalar_one_or_none()
-        if contact is None:
-            contact = Contact(organization_id=org.id, email=email, full_name=full_name)
-            db.add(contact)
-            await db.flush()
     if session is None:
         session = Session(
             organization_id=org.id,
-            contact_id=contact.id if contact else None,
             session_token=secrets.token_urlsafe(48),
             current_url=current_url,
             referrer=referrer,
@@ -80,8 +75,6 @@ async def create_or_resume_session(
             session.ip_address = ip_address
         session.page_views += 1
         session.last_seen_at = datetime.now(UTC)
-        if contact:
-            session.contact_id = contact.id
     await db.flush()
     existing_chat = (
         await db.execute(select(Chat).where(Chat.organization_id == org.id, Chat.session_id == session.id, Chat.status.in_(["waiting", "active"])))
@@ -105,27 +98,31 @@ async def start_chat(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
     contact = None
     contact_created = False
-    if email:
-        contact = (await db.execute(select(Contact).where(Contact.organization_id == organization_id, Contact.email == email))).scalar_one_or_none()
-        if contact is None:
-            contact = Contact(organization_id=organization_id, email=email, full_name=name, phone=phone)
-            db.add(contact)
-            await db.flush()
-            contact_created = True
-        else:
-            contact.full_name = name or contact.full_name
-            contact.phone = phone or contact.phone
-        if custom_attrs:
+    if session.contact_id:
+        contact = (
+            await db.execute(
+                select(Contact).where(
+                    Contact.id == session.contact_id,
+                    Contact.organization_id == organization_id,
+                )
+            )
+        ).scalar_one_or_none()
+    elif email or name:
+        # Widget supplied names and email addresses are visitor claims, not
+        # proof of contact ownership. Create a provisional contact for this
+        # session instead of attaching or modifying an existing contact.
+        contact = Contact(organization_id=organization_id, email=email, full_name=name, phone=phone)
+        db.add(contact)
+        await db.flush()
+        contact_created = True
+        identity = dict(session.custom_variables or {})
+        identity["identity_verified"] = False
+        session.custom_variables = identity
+    if contact is not None:
+        if contact_created and custom_attrs:
             contact.custom_attrs = {**(contact.custom_attrs or {}), **custom_attrs}
         contact.total_chats = (contact.total_chats or 0) + 1
         session.contact_id = contact.id
-    elif name and session.contact_id:
-        contact = (await db.execute(select(Contact).where(Contact.organization_id == organization_id, Contact.id == session.contact_id))).scalar_one_or_none()
-        if contact:
-            contact.full_name = name
-            contact.phone = phone or contact.phone
-            if custom_attrs:
-                contact.custom_attrs = {**(contact.custom_attrs or {}), **custom_attrs}
     chat = Chat(organization_id=organization_id, session_id=session.id, contact_id=session.contact_id, subject=subject)
     db.add(chat)
     await db.flush()
@@ -239,7 +236,7 @@ async def add_message(
                 from app.workers.channel_worker import send_outbound_now
 
                 send_outbound_now.delay(str(out.id))
-        except Exception:  # noqa: BLE001
+        except Exception:
             import logging
 
             logging.getLogger(__name__).exception("channel outbound queue failed chat=%s", chat.id)

@@ -6,7 +6,6 @@ import re
 
 from fastapi import HTTPException, status
 
-
 MIN_LENGTH = 12
 COMMON_PASSWORDS = {
     "password", "passw0rd", "letmein", "12345678", "123456789", "qwerty",

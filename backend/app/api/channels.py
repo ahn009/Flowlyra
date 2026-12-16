@@ -19,9 +19,7 @@ from app.models.channel import (
     ChannelConnection,
     ChannelOutbound,
     ChannelTemplate,
-    ContactIdentity,
 )
-from app.models.contact import Contact
 from app.services import channel_service
 from app.services.permissions import require_permission
 
@@ -220,10 +218,10 @@ async def receive_webhook(
         body = json.loads(raw.decode() or "{}")
     else:
         form = await request.form()
-        body = {k: form.get(k) for k in form.keys()}
+        body = {k: form.get(k) for k in form}
     try:
         messages = await adapter.parse_webhook(body)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("webhook parse failed channel=%s", channel)
         conn.status = "degraded"
         conn.last_error = str(exc)[:500]
@@ -360,7 +358,7 @@ async def broadcast(
         raise HTTPException(404, "connection not found")
     queued = 0
     for recipient in body.recipients:
-        out = await channel_service.queue_outbound(
+        await channel_service.queue_outbound(
             db,
             conn=conn,
             chat_id=None,

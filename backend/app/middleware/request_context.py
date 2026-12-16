@@ -20,7 +20,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         start = time.perf_counter()
         try:
             response = await call_next(request)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.exception("request_error path=%s method=%s request_id=%s", request.url.path, request.method, request_id)
             raise
         duration_ms = int((time.perf_counter() - start) * 1000)

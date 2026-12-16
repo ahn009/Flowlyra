@@ -57,5 +57,5 @@ async def record(
         async with AsyncSessionLocal() as session:
             session.add(entry)
             await session.commit()
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("audit log write failed event=%s", event)

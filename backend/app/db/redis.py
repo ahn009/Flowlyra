@@ -30,6 +30,17 @@ def get_redis() -> Redis:
     return client
 
 
+async def close_current_redis() -> None:
+    """Close and evict the Redis client bound to the current event loop."""
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    client = _clients.pop(loop, None)
+    if client is not None:
+        await client.aclose()
+
+
 def ns(*parts: str) -> str:
     """Compose a namespaced Redis key prefix using ``settings.redis_namespace``."""
 

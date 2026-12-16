@@ -91,7 +91,7 @@ class ShopifyProvider(IntegrationProvider):
         order.tax_total = float(item.get("total_tax") or 0)
         order.total = float(item.get("total_price") or 0)
         order.source = "shopify"
-        order.placed_at = datetime.fromisoformat(item["created_at"].replace("Z", "+00:00")) if item.get("created_at") else datetime.now(UTC)
+        order.placed_at = datetime.fromisoformat(item["created_at"]) if item.get("created_at") else datetime.now(UTC)
         order.meta = item
         await db.flush()
         await db.execute(delete(OrderItem).where(OrderItem.order_id == order.id))

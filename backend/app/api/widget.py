@@ -1,42 +1,44 @@
-from datetime import UTC, datetime
-from urllib.parse import urlparse
+import base64
+import hashlib
+import hmac
 import logging
 import random
 import uuid
+from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.services.client_ip import client_ip as client_ip_from_request
 from app.db.session import get_db
 from app.models.analytics_event import AnalyticsEvent
 from app.models.chat import Chat
 from app.models.chat_widget import ChatWidget
 from app.models.contact import Contact
+from app.models.ecommerce import Order
 from app.models.engage import Goal, GoalAchievement
 from app.models.message import Message
 from app.models.organization import Organization
-from app.models.ecommerce import Order
 from app.models.proactive_trigger import ProactiveTrigger
 from app.models.product import Product
 from app.models.session import Session
 from app.models.user import User
 from app.schemas.widget import (
+    WidgetCatalogRequest,
+    WidgetCheckoutAssistRequest,
     WidgetHistoryRequest,
     WidgetHistoryResponse,
     WidgetIdentifyRequest,
     WidgetInitRequest,
     WidgetInitResponse,
+    WidgetKbSuggestRequest,
     WidgetLocaleRequest,
     WidgetLocaleResponse,
     WidgetMagicLinkConsumeRequest,
     WidgetMagicLinkRequest,
-    WidgetKbSuggestRequest,
-    WidgetCatalogRequest,
-    WidgetCheckoutAssistRequest,
     WidgetOfflineRequest,
     WidgetOrderLookupRequest,
     WidgetPageViewRequest,
@@ -44,15 +46,22 @@ from app.schemas.widget import (
     WidgetProductSearchRequest,
     WidgetTrackEventRequest,
 )
-from app.services.chat_service import create_or_resume_session
-from app.services.email_service import send_email
 from app.services import magic_link
+from app.services.chat_service import create_or_resume_session
+from app.services.client_ip import client_ip as client_ip_from_request
+from app.services.email_service import send_email
 from app.services.offline_ticket import create_from_offline_form
 from app.services.operating_hours import is_open, next_open_at
 from app.services.sales_service import contact_scores
-from app.services.webhook_events import CONTACT_CREATED, CONTACT_UPDATED, GOAL_ACHIEVED, VISITOR_IDENTIFIED
+from app.services.webhook_events import (
+    CONTACT_CREATED,
+    CONTACT_UPDATED,
+    GOAL_ACHIEVED,
+    VISITOR_IDENTIFIED,
+)
 from app.services.webhook_service import dispatch_event
-from app.services.widget_i18n import catalog as widget_catalog, normalize as normalize_locale
+from app.services.widget_i18n import catalog as widget_catalog
+from app.services.widget_i18n import normalize as normalize_locale
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/widget", tags=["widget"])
@@ -76,10 +85,23 @@ def _ice_servers_config(*, include_turn: bool = False) -> list[dict[str, Any]]:
             servers.append({"urls": u})
     if include_turn and settings.webrtc_turn_url:
         turn: dict[str, Any] = {"urls": settings.webrtc_turn_url}
-        if settings.webrtc_turn_username:
-            turn["username"] = settings.webrtc_turn_username
-        if settings.webrtc_turn_credential:
-            turn["credential"] = settings.webrtc_turn_credential
+        if settings.webrtc_turn_shared_secret:
+            expires = int(datetime.now(UTC).timestamp()) + 3600
+            username = f"{expires}:flowlyra"
+            password = base64.b64encode(
+                hmac.new(
+                    settings.webrtc_turn_shared_secret.encode("utf-8"),
+                    username.encode("utf-8"),
+                    hashlib.sha1,
+                ).digest()
+            ).decode("ascii")
+            turn.update(username=username, credential=password)
+        elif settings.environment.lower() not in {"production", "staging"}:
+            # Static TURN values are allowed for local development only.
+            if settings.webrtc_turn_username:
+                turn["username"] = settings.webrtc_turn_username
+            if settings.webrtc_turn_credential:
+                turn["credential"] = settings.webrtc_turn_credential
         servers.append(turn)
     if not servers:
         servers = [{"urls": "stun:stun.l.google.com:19302"}]
@@ -248,8 +270,8 @@ async def init_widget(payload: WidgetInitRequest, request: Request, db: AsyncSes
     if not _domain_allowed(hostname, org.widget_domain_allowlist):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Widget is not allowed on this domain")
     client_ip = client_ip_from_request(request)
-    from app.services.visitor_bans import is_visitor_banned
     from app.services.captcha import verify_captcha_token
+    from app.services.visitor_bans import is_visitor_banned
 
     if await is_visitor_banned(db, org.id, ip=client_ip, session_token=payload.session_token):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
@@ -264,15 +286,17 @@ async def init_widget(payload: WidgetInitRequest, request: Request, db: AsyncSes
         payload.session_token,
         payload.url,
         payload.referrer,
-        payload.email or visitor.get("email"),
-        payload.full_name or visitor.get("name"),
         client_ip,
     )
     locale_pref = _resolve_locale(payload.locale or visitor.get("locale"), org)
     session.locale = locale_pref
     if visitor:
         new_vars = dict(session.custom_variables or {})
-        new_vars.update({k: v for k, v in (visitor.get("custom_variables") or {}).items() if v is not None})
+        new_vars.update({
+            k: v
+            for k, v in (visitor.get("custom_variables") or {}).items()
+            if v is not None and k != "identity_verified"
+        })
         session.custom_variables = new_vars
         if visitor.get("phone"):
             new_vars["phone"] = visitor["phone"]
@@ -342,10 +366,19 @@ async def identify(payload: WidgetIdentifyRequest, db: AsyncSession = Depends(ge
     session = await _get_session_or_404(db, org.id, payload.session_token)
     contact: Contact | None = None
     if session.contact_id:
-        contact = (await db.execute(select(Contact).where(Contact.id == session.contact_id))).scalar_one_or_none()
-    if contact is None and payload.email:
-        contact = (await db.execute(select(Contact).where(Contact.organization_id == org.id, Contact.email == payload.email))).scalar_one_or_none()
+        contact = (
+            await db.execute(
+                select(Contact).where(
+                    Contact.id == session.contact_id,
+                    Contact.organization_id == org.id,
+                )
+            )
+        ).scalar_one_or_none()
     created = False
+    # A widget visitor can submit an arbitrary email address. Do not use it
+    # to claim or mutate an existing organization contact; the value is only
+    # an unverified contact claim until an authenticated verification flow
+    # is completed.
     if contact is None and (payload.email or payload.name):
         contact = Contact(organization_id=org.id, email=payload.email, full_name=payload.name)
         db.add(contact)
@@ -363,16 +396,22 @@ async def identify(payload: WidgetIdentifyRequest, db: AsyncSession = Depends(ge
                 contact.phone = payload.phone
         session.contact_id = contact.id
         merged_identity = dict(session.custom_variables or {})
-        merged_identity["identity_verified"] = False
         session.custom_variables = merged_identity
     if payload.custom_variables:
         merged = dict(session.custom_variables or {})
         for key, value in payload.custom_variables.items():
+            if key == "identity_verified":
+                continue
             if value is None:
                 merged.pop(key, None)
             else:
                 merged[key] = value
         session.custom_variables = merged
+    # This marker is set for every unauthenticated public widget identity
+    # submission and cannot be asserted by visitor-supplied custom fields.
+    merged = dict(session.custom_variables or {})
+    merged.setdefault("identity_verified", False)
+    session.custom_variables = merged
     await dispatch_event(
         organization_id=org.id,
         event=VISITOR_IDENTIFIED,
@@ -443,9 +482,7 @@ async def track_event(payload: WidgetTrackEventRequest, db: AsyncSession = Depen
             trigger.sent_count = (trigger.sent_count or 0) + 1
 
     goal_name = None
-    if payload.event.startswith("goal:"):
-        goal_name = payload.event.split(":", 1)[1].strip()
-    elif payload.event.startswith("event:"):
+    if payload.event.startswith("goal:") or payload.event.startswith("event:"):
         goal_name = payload.event.split(":", 1)[1].strip()
     elif payload.event == "goal.achieved":
         goal_name = str(properties.get("goal_name") or properties.get("goal") or "").strip() or None
@@ -565,7 +602,7 @@ async def request_magic_link(payload: WidgetMagicLinkRequest, db: AsyncSession =
             f"<p>Click below to pick up where you left off:</p>"
             f"<p><a href=\"{link}\">{link}</a></p>",
         )
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("magic link email failed")
     return {"ok": True}
 
@@ -757,7 +794,6 @@ async def chatbot_start(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     from app.services import chatbot_service
-    from app.models.chatbot import ChatbotSession
 
     org_slug = payload.get("org_slug")
     session_token = payload.get("session_token")
@@ -801,8 +837,8 @@ async def chatbot_message(
     payload: dict,
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    from app.services import chatbot_service
     from app.models.chatbot import ChatbotSession
+    from app.services import chatbot_service
 
     session_id = payload.get("session_id")
     text = (payload.get("text") or "").strip()

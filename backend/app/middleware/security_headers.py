@@ -7,7 +7,6 @@ from collections.abc import Awaitable, Callable
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 
-
 _DEFAULT_CSP = (
     "default-src 'self'; "
     "script-src 'self' https://js.stripe.com; "

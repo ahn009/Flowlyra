@@ -6,7 +6,7 @@ Phase 13 native desktop wrapper for macOS/Windows/Linux.
 
 ```bash
 cd desktop
-npm install
+npm ci
 npm start
 ```
 

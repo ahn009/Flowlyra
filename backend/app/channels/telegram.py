@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import hmac
-
 import logging
 from typing import Any
 
@@ -40,13 +39,13 @@ class TelegramAdapter(ChannelAdapter):
         mid = str(msg.get("message_id"))
         name = " ".join(filter(None, [from_user.get("first_name"), from_user.get("last_name")])) or from_user.get("username")
         out: list[InboundMessage] = []
-        common = dict(
-            external_user_id=chat_id,
-            external_thread_id=chat_id,
-            external_message_id=mid,
-            sender_name=name,
-            raw=msg,
-        )
+        common = {
+            "external_user_id": chat_id,
+            "external_thread_id": chat_id,
+            "external_message_id": mid,
+            "sender_name": name,
+            "raw": msg,
+        }
         if text:
             out.append(InboundMessage(content=text, **common))
         for photo in (msg.get("photo") or [])[-1:]:

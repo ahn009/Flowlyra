@@ -6,9 +6,9 @@ browser/native push (optional). Per-channel toggles read from NotificationPrefer
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
 import logging
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -70,7 +70,7 @@ async def notify(
                 try:
                     link_html = f"<p><a href='{link_url}'>Open</a></p>" if link_url else ""
                     await send_email(user.email, title, f"<p>{body or ''}</p>{link_html}")
-                except Exception:  # noqa: BLE001
+                except Exception:
                     logger.exception("notification email failed user=%s", user_id)
 
         if via_push:
@@ -84,7 +84,7 @@ async def notify(
                     body=body,
                     link_url=link_url,
                 )
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.exception("push fanout failed notification=%s", n.id)
 
         # Socket fan-out left to socket layer via redis pubsub; record event here.
@@ -156,7 +156,7 @@ async def dispatch_due_email_digests(db: AsyncSession, cadence: str) -> int:
         )
         try:
             await send_email(user.email, f"FlowLyra {cadence} digest", html)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.exception("digest email failed user=%s", user.id)
             continue
 

@@ -5,8 +5,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
-from app.services.crypto import EncryptedString
 from app.models.base import JsonDict, UUIDPkMixin
+from app.services.crypto import EncryptedString
 
 
 class Organization(UUIDPkMixin, Base):

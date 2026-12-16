@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime
 from typing import Annotated
-import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -14,7 +14,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.middleware.auth import TokenUser
 from app.models.api_key import ApiKey
-from app.services.api_keys import API_KEY_SCOPES, create_api_key_secret, format_key_hint, hash_key, normalize_scopes
+from app.services.api_keys import (
+    API_KEY_SCOPES,
+    create_api_key_secret,
+    format_key_hint,
+    hash_key,
+    normalize_scopes,
+)
 from app.services.permissions import require_permission
 from app.services.plan_service import assert_under_limit
 

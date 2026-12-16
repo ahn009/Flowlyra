@@ -15,13 +15,11 @@ import hashlib
 import hmac
 import logging
 from functools import lru_cache
-from typing import Optional
 
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy.types import TypeDecorator, Text
+from sqlalchemy.types import Text, TypeDecorator
 
 from app.config import get_settings
-
 
 logger = logging.getLogger(__name__)
 
@@ -57,14 +55,14 @@ def get_fernet() -> Fernet:
     return Fernet(derived)
 
 
-def encrypt_str(plaintext: Optional[str]) -> Optional[str]:
+def encrypt_str(plaintext: str | None) -> str | None:
     if plaintext is None or plaintext == "":
         return plaintext
     token = get_fernet().encrypt(plaintext.encode("utf-8"))
     return "enc::" + token.decode("ascii")
 
 
-def decrypt_str(ciphertext: Optional[str]) -> Optional[str]:
+def decrypt_str(ciphertext: str | None) -> str | None:
     if ciphertext is None or ciphertext == "":
         return ciphertext
     if not ciphertext.startswith("enc::"):
@@ -82,10 +80,10 @@ class EncryptedString(TypeDecorator):
     impl = Text
     cache_ok = True
 
-    def process_bind_param(self, value, dialect):  # noqa: D401
+    def process_bind_param(self, value, dialect):
         return encrypt_str(value)
 
-    def process_result_value(self, value, dialect):  # noqa: D401
+    def process_result_value(self, value, dialect):
         return decrypt_str(value)
 
 
@@ -101,14 +99,14 @@ class EncryptedJSON(TypeDecorator):
     impl = Text
     cache_ok = True
 
-    def process_bind_param(self, value, dialect):  # noqa: D401
+    def process_bind_param(self, value, dialect):
         if value is None:
             return None
         import json
 
         return encrypt_str(json.dumps(value))
 
-    def process_result_value(self, value, dialect):  # noqa: D401
+    def process_result_value(self, value, dialect):
         if value is None:
             return None
         if isinstance(value, dict):

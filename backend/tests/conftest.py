@@ -1,12 +1,12 @@
-import os
 import json
-import uuid
-from datetime import UTC, datetime, timedelta
+import os
+from datetime import timedelta
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB, UUID as PG_UUID
+from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.ext.compiler import compiles
 
@@ -17,7 +17,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key")
 os.environ.setdefault("BCRYPT_ROUNDS", "4")  # speed only; production default is 12
 
 
-def _ensure_redis_for_tests() -> None:
+def _start_test_redis_if_needed():
     """Tests expect Redis at REDIS_URL. If none is reachable (typical for a
     fresh clone / CI without services), serve an in-process fake Redis on
     the same address so the suite is self-contained. A real Redis, when
@@ -33,7 +33,7 @@ def _ensure_redis_for_tests() -> None:
         with socket.create_connection((host, port), timeout=0.5) as sock:
             sock.sendall(b"PING\r\n")
             if b"PONG" in sock.recv(64):
-                return  # real Redis is up
+                return None  # real Redis is up
     except OSError:
         pass
     if host == "localhost":
@@ -41,36 +41,51 @@ def _ensure_redis_for_tests() -> None:
     try:
         from fakeredis import TcpFakeServer
     except ImportError:
-        return  # let tests fail with the real connection error
+        return None  # let tests fail with the real connection error
 
     class _ReusableFakeRedis(TcpFakeServer):
         allow_reuse_address = True
+        daemon_threads = True
+        block_on_close = False
 
     try:
         server = _ReusableFakeRedis((host, port))
     except OSError:
-        return  # something is already listening; assume it is Redis
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+        return None  # something is already listening; assume it is Redis
+    thread = threading.Thread(target=server.serve_forever, name="flowlyra-test-redis", daemon=True)
+    thread.start()
+    return server, thread
 
 
-_ensure_redis_for_tests()
+@pytest.fixture(scope="session", autouse=True)
+def test_redis_server():
+    """Own and shut down the fake Redis listener for the full test session."""
+    started = _start_test_redis_if_needed()
+    try:
+        yield
+    finally:
+        if started is not None:
+            server, thread = started
+            server.shutdown()
+            server.server_close()
+            thread.join()
 
 
 @compiles(JSONB, "sqlite")
-def _compile_jsonb_sqlite(type_, compiler, **kw):  # noqa: ANN001, ARG001
+def _compile_jsonb_sqlite(type_, compiler, **kw):
     return "JSON"
 
 
 @compiles(ARRAY, "sqlite")
-def _compile_array_sqlite(type_, compiler, **kw):  # noqa: ANN001, ARG001
+def _compile_array_sqlite(type_, compiler, **kw):
     return "JSON"
 
 
-def _array_bind_processor(self, dialect):  # noqa: ANN001
+def _array_bind_processor(self, dialect):
     if dialect.name != "sqlite":
         return None
 
-    def process(value):  # noqa: ANN001
+    def process(value):
         if isinstance(value, (list, tuple)):
             return json.dumps(list(value))
         return value
@@ -78,11 +93,11 @@ def _array_bind_processor(self, dialect):  # noqa: ANN001
     return process
 
 
-def _array_result_processor(self, dialect, coltype):  # noqa: ANN001, ARG001
+def _array_result_processor(self, dialect, coltype):
     if dialect.name != "sqlite":
         return None
 
-    def process(value):  # noqa: ANN001
+    def process(value):
         if value is None or isinstance(value, list):
             return value
         try:
@@ -98,20 +113,20 @@ ARRAY.result_processor = _array_result_processor
 
 
 @compiles(PG_UUID, "sqlite")
-def _compile_uuid_sqlite(type_, compiler, **kw):  # noqa: ANN001, ARG001
+def _compile_uuid_sqlite(type_, compiler, **kw):
     return "CHAR(36)"
 
 
 @compiles(INET, "sqlite")
-def _compile_inet_sqlite(type_, compiler, **kw):  # noqa: ANN001, ARG001
+def _compile_inet_sqlite(type_, compiler, **kw):
     return "TEXT"
 
 
-from app.db.session import Base, get_db  # noqa: E402
-from app.main import fastapi_app  # noqa: E402
-from app.middleware.auth import create_token, hash_password  # noqa: E402
-from app.models.organization import Organization  # noqa: E402
-from app.models.user import User  # noqa: E402
+from app.db.session import Base, get_db
+from app.main import fastapi_app
+from app.middleware.auth import create_token, hash_password
+from app.models.organization import Organization
+from app.models.user import User
 
 TEST_DB_URL = "sqlite+aiosqlite:///./test.db"
 engine = create_async_engine(TEST_DB_URL, echo=False)
@@ -123,20 +138,32 @@ async def setup_schema():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
-    yield
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
+    try:
+        yield
+    finally:
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.drop_all)
+        finally:
+            await engine.dispose()
 
 
 @pytest_asyncio.fixture(autouse=True)
 async def clean_db(setup_schema):
+    from app.db.redis import close_current_redis
+
     async with engine.begin() as conn:
         for table in reversed(Base.metadata.sorted_tables):
             await conn.execute(table.delete())
-    yield
-    async with engine.begin() as conn:
-        for table in reversed(Base.metadata.sorted_tables):
-            await conn.execute(table.delete())
+    try:
+        yield
+    finally:
+        try:
+            async with engine.begin() as conn:
+                for table in reversed(Base.metadata.sorted_tables):
+                    await conn.execute(table.delete())
+        finally:
+            await close_current_redis()
 
 
 @pytest_asyncio.fixture

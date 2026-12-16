@@ -7,11 +7,14 @@ export class SocketClient {
   private socket: Socket | null = null;
   private handlers = new Map<string, Set<Handler<unknown>>>();
 
-  constructor(private apiUrl: string) {}
+  constructor(
+    private apiUrl: string,
+    private socketFactory: typeof io = io,
+  ) {}
 
   connect(): void {
     if (this.socket) return;
-    this.socket = io(this.apiUrl, { path: "/socket.io", transports: ["websocket"] });
+    this.socket = this.socketFactory(this.apiUrl, { path: "/socket.io", transports: ["websocket"] });
     this.socket.onAny((event, payload) => this.emitLocal(event, payload));
   }
 

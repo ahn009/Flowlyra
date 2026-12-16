@@ -9,12 +9,12 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, or_, select
 
 from app.db.session import AsyncSessionLocal
+from app.models.ecommerce import Cart
+from app.models.organization import Organization
+from app.models.report_schedule import ReportSchedule
 from app.models.ticket import Ticket, TicketFollower
 from app.models.user import User
 from app.models.webhook import WebhookDelivery
-from app.models.report_schedule import ReportSchedule
-from app.models.ecommerce import Cart
-from app.models.organization import Organization
 from app.services.email_service import send_email
 from app.services.notification_service import dispatch_due_email_digests, notify
 from app.services.onboarding_drip_service import run_onboarding_drip_for_org
@@ -49,7 +49,7 @@ def dispatch_webhook_deliveries(self, batch_size: int = 50) -> dict[str, int]:
                 await session.execute(
                     select(WebhookDelivery.id)
                     .where(WebhookDelivery.status.in_(["pending", "retry"]))
-                    .where((WebhookDelivery.next_retry_at == None) | (WebhookDelivery.next_retry_at <= now))  # noqa: E711
+                    .where((WebhookDelivery.next_retry_at == None) | (WebhookDelivery.next_retry_at <= now))
                     .order_by(WebhookDelivery.created_at)
                     .limit(batch_size)
                 )
@@ -59,7 +59,7 @@ def dispatch_webhook_deliveries(self, batch_size: int = 50) -> dict[str, int]:
             try:
                 await deliver_one(delivery_id)
                 processed += 1
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.exception("delivery %s failed", delivery_id)
         return processed
 
@@ -314,7 +314,7 @@ def run_data_export(self, job_id: str) -> dict:
                 job.size_bytes = len(payload)
                 job.status = "completed"
                 job.completed_at = datetime.now(UTC)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 job.status = "failed"
                 job.error_message = str(exc)[:1000]
                 logger.exception("data export failed job=%s", job_id)

@@ -1,17 +1,17 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
 import json
 import secrets
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.redis import get_redis, ns
+from app.integrations import PROVIDERS, IntegrationProvider
 from app.models.integration import Integration, IntegrationLog, OAuthConnection
 from app.services.integration_registry import get_definition
-from app.integrations import PROVIDERS, IntegrationProvider
 
 
 async def log_integration(

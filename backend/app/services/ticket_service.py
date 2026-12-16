@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
 import re
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, func, or_, select
@@ -14,7 +14,6 @@ from app.models.ticket import (
     TicketActivity,
     TicketComment,
     TicketFollower,
-    TicketSavedView,
     TicketWorkflow,
 )
 from app.models.user import User

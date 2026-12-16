@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 try:  # pragma: no cover
-    from jinja2 import Environment, BaseLoader, select_autoescape
+    from jinja2 import BaseLoader, Environment, select_autoescape
 
     _env: Environment | None = Environment(loader=BaseLoader(), autoescape=select_autoescape(["html"]))
 except Exception:  # noqa: BLE001

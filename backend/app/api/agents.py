@@ -1,7 +1,7 @@
-from datetime import UTC, datetime
-from typing import Annotated
 import secrets
 import uuid
+from datetime import UTC, datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi import status as http_status
@@ -9,15 +9,21 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
-from app.middleware.auth import TokenUser, current_user, hash_auth_token, hash_password, require_role
+from app.middleware.auth import (
+    TokenUser,
+    current_user,
+    hash_auth_token,
+    hash_password,
+    require_role,
+)
 from app.models.chat import Chat
 from app.models.user import User
 from app.models.workspace_membership import WorkspaceMembership
 from app.schemas.agent import AgentCreate, AgentOut, AgentUpdate, StatusRequest
-from app.services.email_service import send_invite
-from app.services.plan_service import assert_seat_available
 from app.services import billing_service
+from app.services.email_service import send_invite
 from app.services.permissions import ROLE_HIERARCHY
+from app.services.plan_service import assert_seat_available
 
 
 def _assert_can_grant_role(actor_role: str, target_role: str) -> None:

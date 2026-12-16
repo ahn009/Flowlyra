@@ -13,8 +13,9 @@ Config shape:
 
 from __future__ import annotations
 
-from datetime import datetime, time, timedelta, timezone
-from typing import Iterable
+import logging
+from collections.abc import Iterable
+from datetime import UTC, datetime, time, timedelta
 
 try:  # pragma: no cover
     from zoneinfo import ZoneInfo
@@ -23,6 +24,7 @@ except Exception:  # noqa: BLE001
 
 
 DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+logger = logging.getLogger(__name__)
 
 
 def _parse_hhmm(value: str) -> time:
@@ -46,7 +48,7 @@ def is_open(config: dict | None, now_utc: datetime | None = None) -> bool:
         return True
     schedule = config.get("schedule") or {}
     tz_name = config.get("timezone") or "UTC"
-    now = _localize(now_utc or datetime.now(timezone.utc), tz_name)
+    now = _localize(now_utc or datetime.now(UTC), tz_name)
     day_key = DAY_KEYS[now.weekday()]
     intervals: Iterable[dict] = schedule.get(day_key, [])
     current_t = now.time()
@@ -54,7 +56,8 @@ def is_open(config: dict | None, now_utc: datetime | None = None) -> bool:
         try:
             start = _parse_hhmm(str(interval.get("open", "00:00")))
             end = _parse_hhmm(str(interval.get("close", "23:59")))
-        except Exception:  # noqa: BLE001
+        except (TypeError, ValueError):
+            logger.warning("Skipping invalid operating-hours interval for day %s", day_key, exc_info=True)
             continue
         if start <= current_t <= end:
             return True
@@ -66,15 +69,16 @@ def next_open_at(config: dict | None, now_utc: datetime | None = None) -> dateti
         return None
     schedule = config.get("schedule") or {}
     tz_name = config.get("timezone") or "UTC"
-    now = _localize(now_utc or datetime.now(timezone.utc), tz_name)
-    for offset in range(0, 8):
+    now = _localize(now_utc or datetime.now(UTC), tz_name)
+    for offset in range(8):
         probe = now + timedelta(days=offset)
         day_key = DAY_KEYS[probe.weekday()]
         intervals = schedule.get(day_key) or []
         for interval in intervals:
             try:
                 start = _parse_hhmm(str(interval.get("open", "00:00")))
-            except Exception:  # noqa: BLE001
+            except (TypeError, ValueError):
+                logger.warning("Skipping invalid opening time for day %s", day_key, exc_info=True)
                 continue
             candidate = probe.replace(hour=start.hour, minute=start.minute, second=0, microsecond=0)
             if candidate > now:

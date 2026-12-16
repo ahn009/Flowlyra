@@ -1,9 +1,9 @@
 """Stripe billing helpers for subscriptions, checkout, portal, invoices, and webhooks."""
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime
 from typing import Any
-import uuid
 
 import stripe
 from sqlalchemy import select
@@ -16,7 +16,12 @@ from app.models.user import User
 from app.services.audit_service import record as audit_record
 from app.services.email_service import send_email
 from app.services.notification_service import notify
-from app.services.webhook_events import PAYMENT_FAILED, SUBSCRIPTION_CANCELED, SUBSCRIPTION_CREATED, SUBSCRIPTION_UPDATED
+from app.services.webhook_events import (
+    PAYMENT_FAILED,
+    SUBSCRIPTION_CANCELED,
+    SUBSCRIPTION_CREATED,
+    SUBSCRIPTION_UPDATED,
+)
 from app.services.webhook_service import dispatch_event
 
 settings = get_settings()

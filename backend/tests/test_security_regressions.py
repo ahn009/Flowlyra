@@ -5,6 +5,7 @@ import base64
 from datetime import timedelta
 
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.api.auth import _safe_return_to
@@ -13,6 +14,7 @@ from app.channels.telegram import TelegramAdapter
 from app.middleware.auth import create_token
 from app.models.api_key import ApiKey
 from app.models.contact import Contact
+from app.models.session import Session
 from app.models.ticket import TicketPortalToken
 from app.services.api_keys import create_api_key_secret, hash_key
 from app.services.saml_service import parse_acs_response
@@ -127,3 +129,100 @@ async def test_supervisor_cannot_grant_admin_or_change_plan(client, db, org):
     resp = await client.patch("/api/v1/admin/org", json={"plan": "enterprise"}, headers=headers)
     assert resp.status_code == 200
     assert resp.json()["plan"] == org.plan
+
+
+@pytest.mark.asyncio
+async def test_widget_identity_cannot_claim_existing_contact(client, db, org):
+    existing = Contact(
+        organization_id=org.id,
+        email="victim@example.com",
+        full_name="Original Contact",
+        phone="+15550000000",
+    )
+    db.add(existing)
+    await db.flush()
+    session = Session(organization_id=org.id, session_token="widget-session-test")
+    db.add(session)
+    await db.commit()
+
+    response = await client.post(
+        "/api/v1/widget/identify",
+        json={
+            "org_slug": org.slug,
+            "session_token": session.session_token,
+            "email": existing.email,
+            "name": "Impersonator",
+            "phone": "+15559999999",
+            "custom_variables": {"identity_verified": True},
+        },
+    )
+
+    assert response.status_code == 200
+    await db.refresh(existing)
+    await db.refresh(session)
+    assert session.contact_id != existing.id
+    assert existing.full_name == "Original Contact"
+    assert existing.phone == "+15550000000"
+    assert session.custom_variables["identity_verified"] is False
+
+
+@pytest.mark.asyncio
+async def test_inbound_email_fails_closed_without_org_secret(client, org):
+    response = await client.post(
+        "/api/v1/public/tickets/inbound-email",
+        json={
+            "org_slug": org.slug,
+            "from_email": "visitor@example.com",
+            "subject": "Inbound message",
+            "body_text": "Please help",
+        },
+    )
+
+    assert response.status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_inbound_email_accepts_existing_org_with_valid_secret(client, db, org):
+    org.inbound_email_secret = "inbound-test-secret-with-at-least-32-chars"
+    await db.commit()
+
+    payload = {
+        "org_slug": org.slug,
+        "from_email": "visitor@example.com",
+        "subject": "Inbound message",
+        "body_text": "Please help",
+    }
+    rejected = await client.post(
+        "/api/v1/public/tickets/inbound-email",
+        json=payload,
+        headers={"X-FlowLyra-Inbound-Secret": "wrong-secret"},
+    )
+    assert rejected.status_code == 401
+
+    accepted = await client.post(
+        "/api/v1/public/tickets/inbound-email",
+        json=payload,
+        headers={"X-FlowLyra-Inbound-Secret": "inbound-test-secret-with-at-least-32-chars"},
+    )
+    assert accepted.status_code == 200
+    assert accepted.json()["created"] is True
+
+
+def test_inbound_secret_requires_sufficient_entropy_length():
+    from app.schemas.admin import OrgUpdate
+
+    with pytest.raises(ValidationError):
+        OrgUpdate(inbound_email_secret="too-short")
+
+
+def test_production_turn_requires_shared_secret():
+    from app.config import Settings
+
+    with pytest.raises(ValidationError):
+        Settings(
+            environment="production",
+            secret_key="s" * 48,
+            webrtc_turn_url="turn:turn.example.com:3478",
+            webrtc_turn_username="static-user",
+            webrtc_turn_credential="static-password",
+        )

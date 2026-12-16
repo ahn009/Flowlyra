@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import uuid
 from datetime import UTC, datetime, timedelta
-
-import hmac
 
 import jwt
 from jwt import PyJWTError

@@ -1,12 +1,12 @@
-from typing import Annotated
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
-from app.middleware.auth import TokenUser, current_user
+from app.middleware.auth import TokenUser
 from app.models.chat import Chat
 from app.models.organization import Organization
 from app.models.session import Session

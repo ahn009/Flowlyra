@@ -10,7 +10,7 @@ Detailed historical planning documents remain in the repo under
 internal parity checklists and overstate completeness in places — treat this
 file as the public source of truth.
 
-## Current state (no tagged release yet)
+## Current state (no tagged release yet; last repository review 2026-12-15)
 
 Implemented and usable in a local/self-hosted setup:
 
@@ -27,7 +27,7 @@ Implemented and usable in a local/self-hosted setup:
 - Analytics/reporting endpoints and dashboard, scheduled reports.
 - Developer platform: scoped API keys, outbound webhooks, `/api/v1/platform/*`
   API, and source-only Node/Python/PHP SDKs.
-- Alembic migrations (20 revisions), Docker Compose dev stack, pytest /
+- Alembic migrations (21 revisions), Docker Compose dev stack, pytest /
   Vitest / Playwright test suites, k6 load-test scripts.
 
 Partial or experimental (code present, needs credentials and/or hardening):
@@ -48,20 +48,21 @@ Partial or experimental (code present, needs credentials and/or hardening):
 
 - **License: done.** FlowLyra is MIT-licensed (see `LICENSE`). This was the main
   blocker to calling FlowLyra open source.
-- Cut a first tagged release (e.g. `0.1.0`) with release notes from
-  [CHANGELOG.md](CHANGELOG.md), so users have a known-good snapshot instead
-  of tracking `main`.
-- CI on pull requests (backend pytest, frontend test/typecheck/build, widget
-  typecheck/build) so contributions are checked automatically.
-- Fix known packaging/config gaps: `railway.json` points at a non-existent
-  root `Dockerfile`; the production Compose file doesn't pass through all
-  required environment variables (notably Celery broker/result URLs and
-  CORS/base URLs); `.env.example` doesn't yet document every setting in
-  `backend/app/config.py`.
-- Add lint/format configuration (ruff for Python; ESLint/Prettier for
-  TypeScript) and enforce it in CI.
-- Publish genuine screenshots/demo assets in the README (none exist in the
-  repo yet).
+- Verify the latest GitHub Actions runs and make CI the required main-branch
+  release gate. The workflow files exist, but remote status could not be
+  confirmed during the 2026-12-15 review.
+- Establish a current backend Ruff baseline and make the check blocking once
+  legitimate findings are resolved; the prior report recorded 615 findings.
+- Run fresh backend, frontend, and widget checks and capture measured test
+  counts and coverage before setting release criteria.
+- Refresh npm/pip audits at release time and review open Dependabot updates
+  independently.
+- Test Alembic upgrades from supported existing schema snapshots on disposable
+  databases; fresh production Compose bootstrap has been verified.
+- Address the visitor identity, inbound-email secret, and time-limited TURN
+  credential follow-ups documented in the maintainer's private report.
+- Reassess a first `0.1.0` release only after the release gates in
+  [RELEASE_NOTES.md](RELEASE_NOTES.md) are met.
 
 ## Medium term
 
@@ -93,10 +94,9 @@ Partial or experimental (code present, needs credentials and/or hardening):
 - No tagged release yet (see Short term).
 - Several features are configuration-gated stubs until real third-party
   credentials are supplied; there is no hosted demo to try them against.
-- The production Compose file and `railway.json` need the fixes listed above
-  before they can be recommended as-is.
-- Root `package.json` only carries design-system dependencies and has no
-  scripts; it is not a workspace root.
+- Existing-schema migration upgrades remain unverified; a disposable fresh
+  production Compose verification script is provided at
+  `scripts/verify-docker.sh`.
 - Planning/report files in the repo root (parity roadmaps, gap reports,
   review documents) are historical and may contradict the current code.
 

@@ -2,24 +2,21 @@
 visitor bans, data exports, retention, security events.
 """
 
-import csv
 import hashlib
-import io
 import ipaddress
+import logging
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import delete, desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.services.client_ip import client_ip as _client_ip
 from app.db.session import get_db
 from app.middleware.auth import TokenUser, current_user
-from app.models.audit_log import AuditLog
 from app.models.organization import Organization
 from app.models.refresh_token import RefreshToken
 from app.models.security import (
@@ -31,12 +28,12 @@ from app.models.security import (
     VisitorBan,
 )
 from app.models.session import Session as VisitorSession
-from app.models.user import User
 from app.services.audit_service import record as audit_record
+from app.services.client_ip import client_ip as _client_ip
 from app.services.permissions import require_permission
 from app.services.security_events import record_event as record_security_event
 
-
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/security", tags=["security"])
 
 OwnerUser = Annotated[TokenUser, Depends(require_permission("security.manage"))]
@@ -220,7 +217,7 @@ async def list_sessions(
 
             decoded = jwt.decode(auth_header[7:], get_settings().secret_key, algorithms=["HS256"], options={"verify_exp": False})
             current_jti = decoded.get("jti")
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - malformed bearer tokens must not block session listing.
             current_jti = None
     items = []
     for r in rows:
@@ -412,9 +409,9 @@ async def create_export(payload: dict, user: OwnerUser, db: AsyncSession = Depen
     await db.refresh(row)
     try:
         run_data_export.delay(str(row.id))
-    except Exception:  # noqa: BLE001
+    except Exception:
         # Celery unavailable in dev; queue stays pending until worker boots.
-        pass
+        logger.exception("could not enqueue data export job id=%s", row.id)
     return _row_to_dict(row)
 
 
@@ -445,8 +442,8 @@ async def erase_contact(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    from app.models.contact import Contact
     from app.models.chat import Chat
+    from app.models.contact import Contact
     from app.models.message import Message
     from app.models.ticket import Ticket
 

@@ -7,8 +7,6 @@ export default defineConfig({
       name: "FlowLyraWidget",
       formats: ["iife"],
       fileName: () => "widget.js"
-    },
-    minify: "esbuild",
-    rollupOptions: { output: { inlineDynamicImports: true } }
+    }
   }
 });

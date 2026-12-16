@@ -40,14 +40,14 @@ class WhatsAppAdapter(ChannelAdapter):
                     mtype = msg.get("type", "text")
                     contact = contacts.get(sender) or {}
                     profile = contact.get("profile") or {}
-                    common = dict(
-                        external_user_id=sender,
-                        external_thread_id=sender,
-                        external_message_id=mid,
-                        sender_name=profile.get("name"),
-                        sender_phone=sender,
-                        raw=msg,
-                    )
+                    common = {
+                        "external_user_id": sender,
+                        "external_thread_id": sender,
+                        "external_message_id": mid,
+                        "sender_name": profile.get("name"),
+                        "sender_phone": sender,
+                        "raw": msg,
+                    }
                     if mtype == "text":
                         out.append(InboundMessage(content=msg.get("text", {}).get("body", ""), **common))
                     elif mtype in ("image", "video", "audio", "document"):

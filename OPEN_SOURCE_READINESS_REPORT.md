@@ -1,182 +1,153 @@
-# FlowLyra — Open Source Readiness Report
+# FlowLyra Open Source Readiness Report
 
-Date: 2026-12-14. Branch: `oss/readiness-improvements` (local only, not pushed).
-Repository: https://github.com/ahn009/Flowlyra
-Audit base: `main` @ `00cc934`.
+Verification date: 2026-12-16
 
-> This report is committed last on the readiness branch so the maintainer can
-> drop it from the pull request if he prefers not to publish it.
+Repository: [ahn009/Flowlyra](https://github.com/ahn009/Flowlyra)
 
-## Executive summary
+Inspected branch: local `main` at `46f32f6`; stabilization changes remain local and uncommitted.
 
-FlowLyra is a substantial multi-tenant customer-support platform (FastAPI +
-Socket.IO + Celery, React/TypeScript, embeddable widget, Electron shell, and
-Node/Python/PHP SDKs). Phase 1 audited it read-only and scored it **44/100**.
-Phase 2 executed the fixes locally after explicit maintainer confirmation.
+## Summary
 
-**Updated readiness score: 80/100** (73/100 at end of Phase 2; +7 after the
-maintainer approved and applied the MIT license on 2026-12-14). The remaining
-blockers are decisions and external verification, not unknown code problems:
-nothing has been pushed, CI has not run on GitHub, Docker was not available for
-runtime validation, npm audit was blocked by this VM's registry policy, and no
-release has been tagged.
+This verification resolved the backend test process hang, fixed a chat message
+serialization defect found by the new integration workflow, completed Ruff
+remediation, and exercised the local frontend and widget checks. The project is
+**not release-ready**: current remote CI could not be checked, historical
+database upgrades were not verified, backend coverage remains 50%, and external
+credential/provider configuration still needs maintainer review.
 
-## Baseline vs final verification
+The existing local changes were preserved. No remote branch, pull request,
+repository setting, tag, or release was changed.
 
-Baseline (before fixes, clean proxy environment): backend **145/145 passed**
-(144 passed + 1 VM-proxy-caused failure that passed with proxy variables
-unset); frontend typecheck/build passed, vitest 1/1 placeholder; widget
-typecheck/build passed at 37,967 B gzipped.
+## Verification results
 
-Final local verification:
+### Backend
 
-- Backend: **152 passed, 1 failed** in the full coverage run; the single
-  failure (`test_shopify_sync_idempotent_no_duplicate_items`) passed when
-  rerun alone in a clean proxy environment, matching the baseline VM-proxy
-  issue. Effective result: **153/153** including 8 new security regression
-  tests. Coverage: **48%** total (`app`, 13,361 statements).
-- Frontend: typecheck passed; vitest **1/1**; production build passed.
-- Widget: typecheck passed; production build passed; `widget.js` 133.68 kB /
-  **38,318 B gzipped**, under the 80 KiB budget.
-- YAML: CI, deploy, Dependabot, issue templates, and both Compose files parse.
-- Internal documentation links checked: no broken links in the root docs set.
-- Ruff: **615 findings** remain, mostly FastAPI `B008` parameter-default style
-  (346), import sorting (106), unused imports (55), and stale suppression
-  comments (43). Undefined-name/redefinition findings were fixed. CI keeps
-  Ruff non-blocking until a baseline/config decision is made.
+- Installed `backend/requirements.txt` and `backend/requirements-dev.txt` in a
+  disposable Python 3.12 Docker container. The repository source was mounted
+  read-only; test database, coverage data, and caches were kept under `/tmp`.
+- Full command completed with exit code **0**: **160 passed, 0 failed,
+  0 skipped** in 88.62 seconds. Pytest terminated naturally.
+- Coverage: **50%** (13,443 statements; 6,740 missed). The prior measured
+  baseline was **48%** (13,368 statements; 6,898 missed).
+- The suite includes the security regression tests and a backend workflow test
+  for login, widget initialization, visitor conversation creation, agent
+  response, message retrieval, and cross-tenant access denial. Socket.IO
+  delivery methods are mocked in that workflow; it is not a browser-to-server
+  end-to-end test of a live WebSocket deployment.
+- The workflow exposed that the chat messages endpoint returned ORM objects
+  without a response schema. It now serializes with the existing `MessageOut`
+  schema. Inbound-created tickets also receive a ticket number compatible with
+  SQLite tests and the existing service behavior.
+- The fake Redis test server now has explicit session teardown; its worker
+  threads do not block server close. Test Redis clients and the SQLAlchemy
+  engine are closed. The complete process exited successfully without forced
+  termination.
+- Ruff baseline: **610 findings** using Ruff 0.17.7 before remediation. After
+  safe automated fixes and manual fixes, the final `ruff check app tests`
+  exited **0** with **0 findings**. The config treats only FastAPI dependency
+  marker calls (`Depends`, `Query`, and the role dependency) as immutable for
+  B008. Ruff is now a blocking CI step.
+- Pytest emitted two dependency/framework deprecation warnings (`crypt` and a
+  Starlette 422 constant); neither affected the exit status.
 
-Unverified: Docker runtime (no Docker on this VM; Compose/Dockerfiles were
-statically validated only), GitHub Actions execution, npm audit (registry
-policy returned 403 on the audit endpoint), live third-party providers, and
-production deployment.
+### Frontend, widget, and browser checks
 
-## Cleanup performed
+- Frontend: typecheck, 3 Vitest tests, and production build passed. The build
+  emits an ambiguous Tailwind utility warning.
+- Playwright Chromium public/accessibility/visual checks: **14 passed,
+  1 skipped**. The skipped case requires authenticated E2E credentials, which
+  were not configured. The test suite exposed and fixed a login input width
+  regression and corrected an outdated pricing-plan expectation.
+- Widget: 4 Node unit tests, typecheck, production build, and bundle budget
+  passed. Bundle: **130.62 kB** (**37.32 kB gzip**), within the configured
+  80 KiB gzip budget.
+- The Playwright run used installed system Chrome with video disabled because
+  the environment's Playwright FFmpeg support was unavailable.
 
-- Untracked `backend/.review_venv` (20,284 files), `.jules/`, `.stitch/`, and
-  `REVIEW_REPORT.md`; extended `.gitignore`. Tracked files: **20,704 → 416**
-  before adding the new docs/tests. History still contains the venv; the pack
-  remains ~82 MiB until the maintainer approves a history purge.
-- Deleted the unused root `package.json`/`package-lock.json` (`@livechat/*`
-  imported nowhere) and empty `CLAUDE.md`.
-- Moved planning/parity/design/phase-15 documents to `docs/planning/` with a
-  disclaimer that they are internal and may overclaim; `ROADMAP.md` is the
-  public source of truth.
-- Rewrote `docs/LEGAL.md` as an honest self-hoster template (no hosted SaaS,
-  SOC 2, HIPAA, DPA, or SLA claims; no placeholder contacts) and scrubbed
-  `docs/SECURITY.md` claims that were not true.
-- Expanded `.env.example` to cover the settings actually read by the backend.
+### Docker, database, and dependencies
 
-## Security remediation
+- Production Compose fresh-database verification passed in the existing
+  isolated run: images built, Postgres/pgvector and Redis became healthy,
+  backend health returned HTTP 200, and worker/beat services started. Only
+  the unique disposable project resources were removed.
+- Existing-schema migration upgrades and preservation of historical data were
+  **not tested**. The repository contains 21 sequential Alembic revisions but
+  does not define supported schema snapshots or a historical support matrix.
+  No production database was accessed.
+- Previously completed npm audits reported zero vulnerabilities for frontend,
+  widget, desktop, and Node SDK; the Python `pip-audit` reported no known
+  vulnerabilities. No dependency files changed after those audit results.
+  A fresh release-time audit remains appropriate.
+- Existing dependency changes include frontend/router/build updates, widget
+  Socket.IO/Vite changes, Electron 45.7.0 with a lockfile, and redis-py 6.2.0.
+  These were not merged from remote Dependabot PRs.
 
-Audit severity counts were **4 Critical, 9 High, 14 Medium, 8 Low**.
+### GitHub and remote state
 
-Fixed: **all 4 Critical and all 9 High**, plus most Medium findings.
+- Authenticated GitHub inspection is currently blocked: `gh auth status`
+  reports the configured `ahn009` token is invalid. Latest known remote data is
+  historical: main CI run **49367618234** for `46f32f6` was cancelled during
+  backend pytest; frontend/widget jobs passed. Deploy run **49367618267** built
+  images but skipped image push and deployment.
+- Current CI, open Dependabot PRs, alerts, and repository security/ruleset
+  settings remain unverified. No remote result is claimed for this local
+  revision.
 
-- C1 portal tokens emailed only, hashed at rest, single active token, explicit
-  `ticket_id` for replies.
-- C2 SAML requires IdP cert/entity/SSO URL and uses python3-saml strict mode.
-- C3 widget socket join requires and verifies the widget session token.
-- C4 OAuth/SAML return URLs allowlisted; single-use 60-second exchange code
-  replaces tokens in URLs; unverified-email account linking rejected.
-- H1 API keys default-denied outside permission-scoped routes; channel
-  mutations require `channels.write`.
-- H2 plan no longer writable via org update; role grants cannot meet/exceed
-  the actor's role; owner protection; membership role sync.
-- H3 logout blacklist key namespace fixed, with regression test.
-- H4 channel/integration webhooks fail closed; integration webhook requires
-  `org_id`, is tenant-scoped, and no longer persists the raw body.
-- H5 SSRF guard (public-IP validation, redirect re-validation, size cap) for
-  RAG ingest, outbound webhooks, and chatbot HTTP actions. A DNS-rebinding
-  TOCTOU window remains and is documented in code.
-- H6 forwarded headers trusted only from configured `TRUSTED_PROXIES`.
-- H7 channel/integration credentials/config encrypted at rest via
-  `EncryptedJSON` + migration `021`; invite/reset/portal tokens hashed;
-  password reset revokes refresh families; secret-looking config masked.
-- H8 KB HTML sanitized with DOMPurify; widget brand text escaped; popup HTML
-  allowlist-sanitized; `custom_js` restricted to owner/admin setters (it still
-  executes in visitors' browsers by design — documented residual risk);
-  refresh tokens no longer persisted in localStorage.
-- H9 org-mandated 2FA uses a restricted enrolment-only token; disable and
-  backup-code regeneration require password + TOTP; TOTP replay protection;
-  2FA failures count toward lockout; dummy password verification for unknown
-  emails; refresh rotation hardened (type/hash/deleted-user/atomic claim).
-- Medium fixes include inbound-email shared secret (enforced when configured),
-  contact-form HTML escaping, mock OAuth tokens blocked outside dev/test,
-  TURN credentials gated by widget session, order lookup requiring
-  number+email, chatbot message session binding, upload sniffing/streaming/
-  safe filenames, generic error details, explicit CORS methods/headers, CSP
-  script `unsafe-inline` removed, and rate limiting failing closed on auth
-  paths. Style `unsafe-inline` remains for runtime/Tailwind styles.
+## Security changes and owner actions
 
-Remaining/partial: widget identity is still self-asserted (now marked
-unverified and cannot overwrite existing contact fields); inbound-email secret
-is opt-in per org; static TURN credentials remain visible to valid session
-holders; signup still returns 409 for existing email; Electron and other Low
-items were not all addressed. No demo with real customer data should run until
-the maintainer reviews this branch, applies a license decision, and verifies
-CI/Docker in a real environment.
+Local code now prevents unverified widget visitor claims from attaching to
+existing contacts, scopes identity updates to the organization, fails closed
+for inbound email without an organization secret, and issues short-lived
+coturn REST credentials from a production TURN shared secret. Tests exercise
+the relevant visitor, tenant, email-secret, and TURN paths.
 
-## History scan, sentinel branch, dependencies
-
-- Git-history secrets scan (pickaxe + gitleaks, venv excluded): clean except
-  one hardcoded Giphy API-key fallback in the widget, now removed. Only a
-  Slack-shaped fake test fixture and `.env.example` templates were otherwise
-  found. The Giphy key should be rotated/revoked if it was ever live. No
-  secret values are reproduced here.
-- Sentinel branch: already merged via PR #1; its tip is a duplicate empty
-  commit. Nothing to incorporate; the maintainer may delete the branch.
-- pip-audit before: 7 vulnerable packages / 75 entries. After upgrades and the
-  python-jose → PyJWT migration: **no known vulnerabilities** in the audited
-  environment. Notable upgrades: FastAPI 0.112 → 0.168, Authlib 1.3.2 → 1.9.1,
-  python-multipart 0.0.9 → 0.0.31, python-socketio 5.11.3 → 5.16.2,
-  cryptography 43.0.1 → 51.0.1, PyJWT 2.15.1, Stripe pinned at 17.1.0.
-- npm audit: blocked on this VM (403 registry policy) for frontend and widget;
-  Dependabot is configured to cover this after push.
-
-## Docker and CI
-
-- Prod Compose publishes only nginx; backend/frontend host ports removed;
-  `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, and `SECRET_KEY` fail fast when unset;
-  Redis requires auth + append-only; Celery worker/beat receive the same env;
-  `no-new-privileges` set. Nginx overwrites `X-Forwarded-For`, returns 404 for
-  API docs, and includes a commented TLS template (443 does not terminate TLS
-  until the operator enables it or terminates at a load balancer).
-- Widget image builds and serves statically via unprivileged nginx (dev target
-  retained for dev Compose); frontend build receives `VITE_API_BASE_URL`;
-  backend images use Python 3.12 with healthchecks; `.dockerignore` excludes
-  env files; `railway.json` points at `backend/Dockerfile`.
-- `.github/workflows/ci.yml` landed locally: least-privilege
-  `contents: read`, concurrency cancellation, backend pytest+coverage,
-  frontend typecheck/vitest/build, widget typecheck/build, Ruff non-blocking.
-  `deploy.yml` slimmed to deploy-only. Remote execution is unverified and
-  workflow files require the maintainer's push.
+Maintainers still need to configure/rotate any exposed provider credentials
+through the provider console, set production inbound-email and TURN secrets,
+and review the private, ignored local remediation report. Rotation was not
+attempted. Detailed unresolved security notes are not included in this public
+report.
 
 ## Readiness score
 
-| Category | Score | Deductions |
+The same internal 100-point rubric is used; points reflect current evidence.
+
+| Category | Score | Basis |
 |---|---:|---|
-| Documentation | 14/15 | No genuine screenshots; some provider setup remains credential-gated/untested live. |
-| Licensing | 9/10 | MIT LICENSE applied with maintainer approval; references consistent. No third-party attribution/NOTICE summary yet. |
-| Contributor experience | 9/10 | Templates/guides/Dependabot present; Discussions/labels/settings not applied. |
-| Security | 16/20 | Critical/High fixed and regression-tested; residual custom-JS, static TURN, opt-in inbound secret, no external pen test. |
-| Code quality | 11/15 | Ruff baseline not clean (615 findings); stubs/spec-only integrations remain, now documented. |
-| Testing | 11/15 | Backend suite green with 48% coverage; frontend has one placeholder test; widget has no unit tests. |
-| CI/CD | 8/10 | CI landed locally with least privilege; not yet run on GitHub; deploy does not wait for CI. |
-| Release | 2/5 | Changelog ready; no tag/release; version strings still inconsistent. |
-| **Total** | **80/100** | Community adoption is not scored: there is no evidence of external users/contributors yet, and none is claimed. |
+| Documentation | 12/15 | Core contributor and security docs exist; historical upgrade and owner deployment evidence remain incomplete. |
+| Licensing | 10/10 | MIT license is present. |
+| Contributor experience | 8/10 | Contribution instructions and issue/PR templates exist; remote repository settings are unavailable. |
+| Security | 15/20 | Local identity, email-secret, and TURN protections are tested; external credential configuration and remote alerts/settings need owner review. |
+| Code quality | 12/15 | Ruff 0.17.7 has zero findings under the narrow FastAPI dependency configuration; broader maintainability work remains. |
+| Automated testing | 13/15 | Backend 160 tests pass at 50%; frontend/widget checks and browser smoke checks pass, but coverage is below target and live full-stack E2E is incomplete. |
+| CI/CD | 3/10 | Ruff is now blocking locally in workflow config; remote workflow state cannot be verified and deployment was not performed. |
+| Release management | 2/5 | Draft notes and changelog exist; no release or tag, and required gates remain open. |
+| **Total** | **75/100** | Evidence-based local improvement; not a release approval. |
 
-## Maintainer approvals still required
+## Release gate
 
-1. ~~License~~ — done 2026-12-14: maintainer approved MIT; `LICENSE` added and
-   README/CONTRIBUTING/CHANGELOG/ROADMAP references updated.
-2. Push/PR: push `oss/readiness-improvements` (including workflow files) and
-   open/review the PR; nothing has been pushed.
-3. Repository settings: description, topics, Discussions, private
-   vulnerability reporting (required by `SECURITY.md`), Dependabot alerts,
-   secret scanning, labels, branch protection requiring CI checks, social
-   preview from a genuine screenshot only.
-4. History purge of the committed venv (~82 MiB pack) — destructive rewrite,
-   needs coordination.
-5. First release (suggested `v0.1.0`) only after license + CI green + Docker
-   runtime verification; align version strings first.
-6. Delete the already-merged sentinel branch if desired.
+**Not ready to release.** Outstanding gates include successful remote CI on the
+stabilization changes, migration-upgrade verification against supported
+historical schemas, owner review of provider secrets and repository settings,
+complete dependency PR review, and improved backend coverage. The local
+backend workflow is an integration test with mocked socket transport; a live
+full-stack workflow is still needed.
+
+## Maintainer actions
+
+1. Reauthenticate GitHub CLI with `gh auth login -h github.com`, then inspect
+   `gh run list --repo ahn009/Flowlyra` and `gh pr list --repo ahn009/Flowlyra
+   --state open`. Review each dependency diff and its CI before merging.
+2. Push the reviewed stabilization branch and open a pull request against
+   `main`; require CI checks. No push or PR was performed here.
+3. Review GitHub Security settings for dependency graph, Dependabot alerts and
+   updates, private vulnerability reporting, secret scanning/push protection
+   where supported, and proportional branch rules. No remote settings were
+   changed.
+4. On a Docker/PostgreSQL host, create disposable copies of each explicitly
+   supported historical schema, migrate to head, and verify representative
+   data preservation and restart behavior.
+5. Configure production inbound email and TURN secrets, verify coturn REST
+   compatibility in the target deployment, and rotate any confidential active
+   exposed credential through its provider.
+6. Run fresh dependency audits and complete live browser/WebSocket E2E checks
+   before considering a release. Do not publish until the owner approves it.

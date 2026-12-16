@@ -7,12 +7,12 @@ set of permissions; per-user overrides live in ``WorkspaceMembership.permissions
 
 from __future__ import annotations
 
-from typing import Annotated, Iterable
+from collections.abc import Iterable
+from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 
 from app.middleware.auth import TokenUser, current_user, current_user_or_api_key
-
 
 ROLE_HIERARCHY = ["agent", "supervisor", "admin", "owner"]
 

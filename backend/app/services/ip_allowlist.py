@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import ipaddress
 import uuid
-from typing import Annotated, Iterable
+from collections.abc import Iterable
+from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
@@ -14,8 +15,6 @@ from app.db.session import get_db
 from app.middleware.auth import TokenUser, current_user
 from app.models.organization import Organization
 from app.services.client_ip import client_ip as _client_ip
-
-
 
 
 def ip_in_allowlist(ip: str, cidrs: Iterable[str]) -> bool:

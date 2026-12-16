@@ -18,9 +18,18 @@ from __future__ import annotations
 import hashlib
 import uuid
 from datetime import UTC, datetime
-from typing import Any, Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -156,14 +165,10 @@ async def list_users(
     count: int = Query(default=20, ge=1, le=200),
 ) -> dict:
     stmt = select(User).where(User.organization_id == token.organization_id)
-    if filter_:
-        # Support: userName eq "value"
-        if "userName" in filter_ and "eq" in filter_:
-            try:
-                value = filter_.split("eq", 1)[1].strip().strip('"')
-                stmt = stmt.where(User.email == value.lower())
-            except IndexError:
-                pass
+    # Support: userName eq "value"
+    if filter_ and "userName" in filter_ and "eq" in filter_:
+        value = filter_.split("eq", 1)[1].strip().strip('"')
+        stmt = stmt.where(User.email == value.lower())
     rows = (
         await db.execute(stmt.offset(max(startIndex - 1, 0)).limit(count))
     ).scalars().all()

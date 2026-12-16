@@ -4,10 +4,9 @@ from __future__ import annotations
 import logging
 import re
 import uuid
-from typing import Sequence
+from collections.abc import Sequence
 
-from sqlalchemy import bindparam, delete, select, text
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -210,7 +209,7 @@ async def ingest_source(db: AsyncSession, source: KnowledgeSource) -> None:
         from datetime import UTC, datetime
 
         source.last_ingested_at = datetime.now(UTC)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("source ingest failed src=%s", source.id)
         source.status = "failed"
         source.error = str(exc)[:500]

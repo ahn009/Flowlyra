@@ -36,12 +36,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
-      # Ruff is declared in requirements-dev.txt but the repo has no ruff
-      # config and no verified-clean baseline yet, so this step is
-      # non-blocking until a baseline is established. Remove
-      # continue-on-error once `ruff check` passes cleanly.
-      - name: Lint (ruff, non-blocking until baseline exists)
-        continue-on-error: true
+      - name: Lint (Ruff)
         run: ruff check app tests
       - name: Test (pytest + coverage)
         run: python -m pytest tests --cov=app --cov-report=term-missing

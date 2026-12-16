@@ -1,9 +1,9 @@
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
-import uuid
 
-from fastapi import Depends, Header, HTTPException, Request, status
 import jwt
+from fastapi import Depends, Header, HTTPException, Request, status
 from jwt import PyJWTError as JWTError
 from passlib.context import CryptContext
 from pydantic import BaseModel, Field
@@ -45,7 +45,7 @@ def hash_auth_token(purpose: str, token: str) -> str:
     """
     import hashlib
 
-    return hashlib.sha256(f"{purpose}:{token}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{purpose}:{token}".encode()).hexdigest()
 
 
 def hash_password(password: str) -> str:

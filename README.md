@@ -84,10 +84,10 @@ third-party credentials to exercise at all:
 
 | Area | Stack |
 | --- | --- |
-| Backend | Python 3.11 (Docker/CI), FastAPI 0.112, SQLAlchemy 2 (async), Alembic, Pydantic v2, python-socketio, Celery 5, Redis, PostgreSQL 15 |
-| Frontend | React 18, Vite 8, TypeScript 5.5 (strict), React Router 6, TanStack Query, Zustand, Tailwind CSS 3, Vitest, Playwright |
-| Widget | Vanilla TypeScript, Vite 5 library build (IIFE `widget.js`), Socket.IO client |
-| Desktop | Electron 31 shell |
+| Backend | Python 3.12 (Docker/CI), FastAPI 0.168, SQLAlchemy 2 (async), Alembic, Pydantic v2, python-socketio, Celery 5, Redis, PostgreSQL 15 |
+| Frontend | React 18, Vite 8, TypeScript 5.5 (strict), React Router 7, TanStack Query, Zustand, Tailwind CSS 3, Vitest, Playwright |
+| Widget | Vanilla TypeScript, Vite 8 library build (IIFE `widget.js`), Socket.IO client |
+| Desktop | Electron 45 shell |
 | SDKs | Node.js, Python, PHP clients for `/api/v1/platform/*` |
 | Infra | Docker Compose (dev + prod), nginx, optional Sentry |
 
@@ -128,7 +128,7 @@ qa/load/    k6 load tests (widget init concurrency, Socket.IO capacity)
 ## Prerequisites
 
 - Docker Engine with the Docker Compose plugin (recommended path), **or**
-- Python 3.11+ and Node.js 20+ for running services directly, plus your own
+- Python 3.11+ and Node.js 20.19+ for running services directly, plus your own
   PostgreSQL 15 and Redis 7.
 - k6 only if you want to run the `qa/load/` tests.
 
@@ -193,7 +193,7 @@ committed files — never commit real secrets.
 | `ENCRYPTION_KEY` / `KMS_PROVIDER` / `KMS_KEY_ID` | No | Column encryption key (derived from `SECRET_KEY` if unset) / KMS wrapping |
 | `OAUTH_SHOPIFY_*` / `OAUTH_SLACK_*` / `OAUTH_SALESFORCE_*` / `OAUTH_HUBSPOT_*` / `OAUTH_GITHUB_*` | Per integration | Integration OAuth credentials |
 | `PUSH_VAPID_*` / `FCM_SERVER_KEY` / `APNS_*` | For push | Web/mobile push notifications |
-| `WEBRTC_STUN_URLS` / `WEBRTC_TURN_*` | For voice/video | ICE server configuration |
+| `WEBRTC_STUN_URLS` / `WEBRTC_TURN_*` | For voice/video | Production/staging TURN requires `WEBRTC_TURN_SHARED_SECRET` (coturn REST mode); static TURN credentials are accepted only outside production/staging |
 | `SENTRY_DSN` / `SENTRY_ENVIRONMENT` / `SENTRY_TRACES_SAMPLE_RATE` | No | Error tracking |
 | `LOG_LEVEL` / `JSON_LOGS` | No | Logging |
 
@@ -203,6 +203,14 @@ Frontend variables live in `frontend/.env.example`:
 | --- | --- |
 | `VITE_API_BASE_URL` | API base, e.g. `http://localhost:8000/api/v1` |
 | `VITE_SOCKET_URL` | Socket.IO origin, e.g. `http://localhost:8000` |
+
+Inbound email ticket delivery requires each organization to configure a
+minimum 32-character `inbound_email_secret` through `PATCH /api/v1/admin/org`
+and send it in the `X-FlowLyra-Inbound-Secret` request header. The value is
+encrypted at rest and masked in organization responses. Existing organizations
+without a configured secret receive a service-unavailable response until it
+is set; this endpoint currently has no dashboard form, so configure it through
+the authenticated admin API before enabling provider delivery.
 
 ## Local development without Docker
 
@@ -219,6 +227,7 @@ pip install -r requirements.txt -r requirements-dev.txt
 # Point DATABASE_URL / REDIS_URL / CELERY_* at your services, e.g. via ../.env
 # or exported variables. If using the Compose Postgres from the host,
 # DATABASE_URL must use port 5433.
+python -m scripts.bootstrap_database   # for a truly empty database only
 alembic upgrade head
 python -m scripts.seed_dev   # local dev data only
 uvicorn app.main:app --reload --port 8000
@@ -253,7 +262,7 @@ npm run build                # produces dist/widget.js (IIFE bundle)
 
 ```bash
 cd desktop
-npm install
+npm ci
 npm start   # opens http://localhost:5173/inbox; override with FLOWLYRA_DESKTOP_URL
 ```
 
@@ -261,9 +270,13 @@ npm start   # opens http://localhost:5173/inbox; override with FLOWLYRA_DESKTOP_
 
 Alembic migrations live in `backend/migrations/versions/` and read
 `DATABASE_URL` from settings (`backend/migrations/env.py`).
+For an empty database, run the safe current-schema bootstrap first; it refuses
+to alter databases that contain tables but lack Alembic tracking. Existing
+versioned databases continue through ordinary Alembic upgrades.
 
 ```bash
 cd backend
+python -m scripts.bootstrap_database   # empty database only; safe no-op if versioned
 alembic upgrade head
 alembic revision --autogenerate -m "describe change"
 alembic downgrade -1
@@ -305,6 +318,11 @@ notifications, api-keys, webhooks, platform, kb, ai, chatbot, channels,
 security, scim, ecommerce, gaps, polish, public).
 
 ## Testing
+
+See [TESTING.md](TESTING.md) for complete backend, frontend, widget, E2E, and
+isolated Docker verification commands. Current Docker startup, migration,
+remote CI, and dependency audit status is tracked in
+[OPEN_SOURCE_READINESS_REPORT.md](OPEN_SOURCE_READINESS_REPORT.md).
 
 ```bash
 # Backend (needs PostgreSQL + Redis, or the CI service setup in

@@ -1,10 +1,13 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
+
 import httpx
 from sqlalchemy import select
+
 from app.integrations.base import IntegrationProvider
 from app.models.contact import Contact
 from app.models.ticket import Ticket
+
 
 class HubSpotProvider(IntegrationProvider):
     provider = "hubspot"

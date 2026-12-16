@@ -17,7 +17,6 @@ import httpx
 from app.config import get_settings
 from app.db.redis import get_redis, ns
 
-
 STATE_TTL_SECONDS = 600
 
 

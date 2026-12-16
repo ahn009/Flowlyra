@@ -15,10 +15,8 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlencode, urlparse
 
-
 from app.config import get_settings
 from app.models.security import SsoConfig
-
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +105,7 @@ def parse_acs_response(
         raise ValueError("SAML IdP certificate, entity ID and SSO URL must be configured")
     try:
         from onelogin.saml2.auth import OneLogin_Saml2_Auth
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise ValueError("python3-saml is required for SAML login") from exc
     settings = get_settings()
     acs = acs_url(org_slug)
@@ -148,7 +146,7 @@ def parse_acs_response(
     try:
         auth = OneLogin_Saml2_Auth(request_data, saml_settings)
         auth.process_response()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise ValueError("Invalid SAML response") from exc
     errors = auth.get_errors()
     if errors or not auth.is_authenticated():

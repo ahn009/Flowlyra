@@ -25,6 +25,10 @@ node_modules/
 # Build outputs
 dist/
 build/
+widget/.test-dist/
+widget/.dist-budget-check/
+frontend/test-results/
+frontend/playwright-report/
 
 # Logs
 *.log
@@ -58,3 +62,4 @@ htmlcov/
 #documents
 LOCAL_DEVELOPMENT_AND_TESTING.md
 REVIEW_REPORT.md
+LOCAL_SECURITY_REMEDIATION.md

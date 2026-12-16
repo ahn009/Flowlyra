@@ -3,11 +3,11 @@ import io
 import json
 import math
 import secrets
+import uuid
 import zipfile
 from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
-import uuid
 from xml.sax.saxutils import escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -594,7 +594,15 @@ async def custom_report_builder(
         ).all()
         buckets: dict[tuple, dict[str, float]] = {}
         for row in query_rows:
-            points = [dict(channel=row[0], status=row[1], agent_id=str(row[2]) if row[2] else None, tags=row[3] or [], created_at=row[4], resolution_seconds=float(row[5] or 0), frt_seconds=float(row[6] or 0))]
+            points = [{
+                "channel": row[0],
+                "status": row[1],
+                "agent_id": str(row[2]) if row[2] else None,
+                "tags": row[3] or [],
+                "created_at": row[4],
+                "resolution_seconds": float(row[5] or 0),
+                "frt_seconds": float(row[6] or 0),
+            }]
             if "tag" in dimensions:
                 expanded = []
                 for point in points:

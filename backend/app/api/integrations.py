@@ -2,35 +2,44 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from typing import Annotated
 import json
 import uuid
+from datetime import UTC, datetime
+from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.middleware.auth import TokenUser, current_user
 from app.models.integration import Integration, IntegrationLog
 from app.services import ai_service
-from app.services.integration_registry import automation_specs, embed_guides, get_catalog, get_definition
+from app.services.integration_registry import (
+    automation_specs,
+    embed_guides,
+    get_catalog,
+    get_definition,
+)
 from app.services.integration_service import (
     consume_oauth_state,
     create_oauth_state,
+    get_provider,
     install_integration,
     log_integration,
     mark_sync,
-    get_provider,
     run_health_check,
     uninstall_integration,
     upsert_oauth_connection,
 )
 from app.services.permissions import require_permission
-from app.services.webhook_events import INTEGRATION_ERROR, INTEGRATION_INSTALLED, INTEGRATION_UNINSTALLED
+from app.services.webhook_events import (
+    INTEGRATION_ERROR,
+    INTEGRATION_INSTALLED,
+    INTEGRATION_UNINSTALLED,
+)
 from app.services.webhook_service import dispatch_event
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
@@ -333,9 +342,9 @@ async def oauth_start(
         scopes=payload.scopes,
     )
 
-    auth_url = str((payload_scopes_to_config(payload.scopes).get("authorize_url") or "")).strip()
+    auth_url = str(payload_scopes_to_config(payload.scopes).get("authorize_url") or "").strip()
     if not auth_url:
-        auth_url = str((definition.get("authorize_url") or "")).strip()
+        auth_url = str(definition.get("authorize_url") or "").strip()
     if not auth_url:
         raise HTTPException(status_code=400, detail=f"No OAuth authorize URL configured for {provider}")
 
@@ -371,7 +380,7 @@ async def oauth_callback(
 
     try:
         org_id = uuid.UUID(str(state_data.get("organization_id")))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise HTTPException(status_code=400, detail="Invalid OAuth state") from exc
 
     if org_id != user.organization_id:
@@ -412,7 +421,7 @@ async def oauth_callback(
         )
     except Exception as exc:
         import logging
-        logging.getLogger(__name__).error("OAuth token exchange failed for %s: %s", provider, exc, exc_info=True)
+        logging.getLogger(__name__).exception("OAuth token exchange failed for %s", provider)
         raise HTTPException(
             status_code=502,
             detail="Token exchange with the provider failed. Please check your credentials and try again.",

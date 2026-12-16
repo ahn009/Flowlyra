@@ -1,13 +1,23 @@
-from datetime import datetime
 import uuid
+from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
-from app.services.crypto import EncryptedJSON
 from app.models.base import JsonDict, UUIDPkMixin
+from app.services.crypto import EncryptedJSON
 
 
 class Integration(UUIDPkMixin, Base):

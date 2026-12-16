@@ -1,15 +1,16 @@
-from datetime import UTC, datetime, timedelta
-from typing import Annotated
 import hashlib
 import json
+import logging
 import re
 import secrets
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
 from urllib.parse import urlparse
 
 import httpx
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
-import jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +32,7 @@ from app.models.security import OAuthIdentity, SsoConfig
 from app.models.user import User
 from app.models.workspace_membership import WorkspaceMembership
 from app.schemas.auth import (
+    AuthCodeExchangeRequest,
     InviteAcceptRequest,
     LoginRequest,
     LogoutRequest,
@@ -41,26 +43,30 @@ from app.schemas.auth import (
     TokenResponse,
     TwoFactorBackupCodesResponse,
     TwoFactorChallengeRequest,
-    TwoFactorChallengeRequiredResponse,
-    AuthCodeExchangeRequest,
     TwoFactorDisableRequest,
     TwoFactorRegenerateRequest,
     TwoFactorSetupResponse,
     TwoFactorVerifyRequest,
 )
+from app.services import oauth_service, saml_service, twofa_service
 from app.services.audit_service import record as audit_record
-from app.services.auth_lockout import ensure_not_locked, register_failure, register_success
+from app.services.auth_lockout import (
+    ensure_not_locked,
+    register_failure,
+    register_success,
+)
+from app.services.client_ip import client_ip as _client_ip
 from app.services.email_service import send_email
 from app.services.email_templates import render as render_template
-from app.services.ip_allowlist import enforce_ip_allowlist
 from app.services.password_policy import validate as validate_password
 from app.services.permissions import resolve_permissions
-from app.services.refresh_token_service import issue as issue_refresh, rotate as rotate_refresh, revoke_family_for_user
+from app.services.refresh_token_service import issue as issue_refresh
+from app.services.refresh_token_service import revoke_family_for_user
+from app.services.refresh_token_service import rotate as rotate_refresh
 from app.services.security_events import record_event as record_security_event
-from app.services import oauth_service, saml_service, twofa_service
-from app.services.client_ip import client_ip as _client_ip
 from app.services.twofa_challenge import consume_challenge, issue_challenge
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
@@ -388,11 +394,14 @@ async def two_factor_disable(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Organization policy requires 2FA")
     if not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid password")
-    if user.two_factor_enabled:
-        if not payload.code or not await twofa_service.verify_totp_once(user.id, user.two_factor_secret or "", payload.code):
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid 2FA code")
+    if user.two_factor_enabled and (
+        not payload.code
+        or not await twofa_service.verify_totp_once(user.id, user.two_factor_secret or "", payload.code)
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid 2FA code")
     twofa_service.stamp_user_disabled(user)
     from sqlalchemy import delete as sa_delete
+
     from app.models.security import UserBackupCode
 
     await db.execute(sa_delete(UserBackupCode).where(UserBackupCode.user_id == user.id))
@@ -508,8 +517,8 @@ async def logout(payload: LogoutRequest | None, request: Request, response: Resp
 
                 await revoke_family_for_user(db, uuid.UUID(decoded["sub"]))
                 await db.commit()
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception:
+                logger.exception("failed to revoke refresh-token family during logout")
     _clear_auth_cookies(response)
     return {"ok": True}
 
@@ -625,7 +634,7 @@ async def oauth_start(provider: str, return_to: str | None = Query(default=None)
         raise HTTPException(status_code=404, detail="Unknown provider")
     try:
         url = await oauth_service.build_authorize_url(provider, return_to=return_to)
-    except RuntimeError as exc:
+    except RuntimeError:
         raise HTTPException(status_code=503, detail="OAuth provider not configured")
     return {"authorize_url": url}
 
@@ -646,7 +655,7 @@ async def oauth_callback(
         raise HTTPException(status_code=400, detail="Invalid OAuth state")
     try:
         profile = await oauth_service.exchange_code_for_profile(provider, code)
-    except (httpx.HTTPError, RuntimeError) as exc:  # type: ignore[name-defined]
+    except (httpx.HTTPError, RuntimeError):  # type: ignore[name-defined]
         raise HTTPException(status_code=502, detail="OAuth exchange failed")
     email = (profile.get("email") or profile.get("preferred_username") or "").lower().strip()
     subject = str(profile.get("sub") or profile.get("id") or "")

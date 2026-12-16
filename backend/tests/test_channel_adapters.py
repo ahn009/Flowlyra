@@ -1,5 +1,6 @@
 import pytest
-from app.channels.other_channels import TwitterAdapter, LineAdapter, ViberAdapter
+
+from app.channels.other_channels import LineAdapter, TwitterAdapter, ViberAdapter
 
 pytestmark = pytest.mark.asyncio
 

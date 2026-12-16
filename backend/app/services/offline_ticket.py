@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.organization import Organization
 from app.models.ticket import Ticket
 from app.services.email_service import send_email
-from app.services.email_templates import render as render_template
 from app.services.webhook_events import TICKET_CREATED
 from app.services.webhook_service import dispatch_event
 
@@ -63,7 +62,7 @@ async def create_from_offline_form(
             f"<p>Thanks for reaching out. We received your message and will reply soon.</p>"
             f"<blockquote>{message}</blockquote>",
         )
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("offline form ack email failed contact=%s", email)
 
     # Dispatch webhook
@@ -79,7 +78,7 @@ async def create_from_offline_form(
             },
             db=db,
         )
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("offline form webhook dispatch failed")
 
     return ticket

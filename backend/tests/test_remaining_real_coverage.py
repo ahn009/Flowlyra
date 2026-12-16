@@ -1,14 +1,12 @@
+import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
-import uuid
 
 import pytest
 
-from app.models.contact import Contact
-from app.models.user import User
-from app.services import ai_service
-from app.services import routing_service
 from app.api import widget as widget_api
+from app.models.user import User
+from app.services import ai_service, routing_service
 
 pytestmark = pytest.mark.asyncio
 

@@ -178,13 +178,13 @@ async def ingest_inbound(
                         "id": str(m.id),
                         "content": m.content,
                         "content_type": m.content_type,
-        "sender_type": "customer",
+                        "sender_type": "customer",
                     },
                 },
                 room=f"org:{conn.organization_id}",
             )
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception:
+            logger.warning("could not emit inbound channel message to organization room", exc_info=True)
         count += 1
     conn.last_inbound_at = datetime.now(UTC)
     conn.status = "healthy"
@@ -265,7 +265,7 @@ async def dispatch_outbound(db: AsyncSession, out_id: uuid.UUID) -> dict[str, An
                 msg.external_message_id = result.external_message_id
         if ptype in ("template",):
             out.cost_units = 1
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("outbound dispatch failed id=%s", out_id)
         out.attempts += 1
         out.last_error = str(exc)[:500]
@@ -325,7 +325,7 @@ async def due_outbound_ids(db: AsyncSession, batch_size: int = 50) -> list[uuid.
             select(ChannelOutbound.id)
             .where(
                 ChannelOutbound.status.in_(["pending", "retry"]),
-                or_(ChannelOutbound.next_retry_at == None, ChannelOutbound.next_retry_at <= now),  # noqa: E711
+                or_(ChannelOutbound.next_retry_at == None, ChannelOutbound.next_retry_at <= now),
             )
             .order_by(ChannelOutbound.created_at.asc())
             .limit(batch_size)

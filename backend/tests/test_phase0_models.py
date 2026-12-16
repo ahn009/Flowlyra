@@ -1,6 +1,5 @@
 """Phase 0 smoke tests: new models import + plan limits + permissions + signatures."""
 
-import pytest
 
 from app.models import (
     AuditLog,
@@ -17,14 +16,13 @@ from app.models import (
     WorkspaceMembership,
 )
 from app.models.plan_limit import PLAN_ORDER, get_plan, is_plan_at_least
+from app.services.password_policy import is_valid
 from app.services.permissions import (
     ROLE_PERMISSIONS,
-    has_permission,
     resolve_permissions,
     role_at_least,
 )
 from app.services.webhook_service import sign_payload
-from app.services.password_policy import is_valid
 
 
 def test_models_have_tablename():

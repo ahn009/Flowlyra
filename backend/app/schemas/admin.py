@@ -7,7 +7,7 @@ class OrgUpdate(BaseModel):
     name: str | None = None
     # NOTE: plan is intentionally not writable here; it changes only via
     # billing/subscription flows.
-    inbound_email_secret: str | None = None
+    inbound_email_secret: str | None = Field(default=None, min_length=32, max_length=512)
     widget_color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     widget_logo_url: str | None = None
     widget_greeting: str | None = None

@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 import base64
-from datetime import UTC, datetime
-
-import pytest
 
 from app.services import twofa_service
 from app.services.crypto import decrypt_str, encrypt_str

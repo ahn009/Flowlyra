@@ -1,3 +1,11 @@
+import type { FlowLyraConfig } from "./types";
+
+export function assertWidgetConfig(
+  config: FlowLyraConfig | null | undefined,
+): asserts config is FlowLyraConfig {
+  if (!config?.orgSlug) throw new Error("FlowLyraConfig.orgSlug is required");
+}
+
 export function sessionToken(): string | null {
   return localStorage.getItem("cf_session_token");
 }

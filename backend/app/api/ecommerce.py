@@ -1,14 +1,14 @@
 from __future__ import annotations
 
+import json
+import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-import json
-from typing import Annotated, Any
-import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
@@ -19,13 +19,18 @@ from app.models.contact import Contact
 from app.models.ecommerce import Cart, CartItem, Order, OrderItem
 from app.models.engage import Goal, GoalAchievement
 from app.models.integration import Integration
-from app.models.product import Product
 from app.models.proactive_trigger import ProactiveTrigger
+from app.models.product import Product
 from app.models.session import Session
 from app.services.analytics_service import log_event
 from app.services.integration_service import log_integration
 from app.services.notification_service import notify
-from app.services.sales_service import chat_revenue_summary, contact_ltv, contact_scores, recommend_products, sales_dashboard
+from app.services.sales_service import (
+    contact_ltv,
+    contact_scores,
+    recommend_products,
+    sales_dashboard,
+)
 from app.services.webhook_service import dispatch_event
 
 router = APIRouter(prefix="/ecommerce", tags=["ecommerce"])
@@ -144,7 +149,7 @@ class CheckoutAssistIn(BaseModel):
     mode: str = "guided"
 
 
-def _as_float(value: Decimal | float | int | None) -> float:
+def _as_float(value: Decimal | float | None) -> float:
     if value is None:
         return 0.0
     if isinstance(value, Decimal):

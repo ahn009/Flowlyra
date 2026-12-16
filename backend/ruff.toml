@@ -1,0 +1,8 @@
+# FastAPI's dependency declarations are intentionally expressed with Depends()
+# in function defaults. Treat that framework marker as immutable for B008.
+[lint.flake8-bugbear]
+extend-immutable-calls = [
+  "fastapi.Depends",
+  "fastapi.Query",
+  "app.middleware.auth.require_role",
+]

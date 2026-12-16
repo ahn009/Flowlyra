@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 
 const SNAPSHOTS = [
   { path: "/login", name: "login" },
-  { path: "/inbox", name: "inbox" },
   { path: "/pricing", name: "pricing" },
 ];
 

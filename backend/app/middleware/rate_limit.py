@@ -150,7 +150,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                     media_type="application/problem+json",
                     headers=headers,
                 )
-        except Exception:  # noqa: BLE001
+        except Exception:
             # Fail closed on auth paths; fail open elsewhere for availability.
             if request.url.path.startswith(AUTH_PATH_PREFIX):
                 logger.exception("rate limiter unavailable; failing closed for auth path")
@@ -166,6 +166,6 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             response.headers["X-RateLimit-Limit"] = str(limit)
             response.headers["X-RateLimit-Remaining"] = str(remaining)
             response.headers["X-RateLimit-Reset"] = str(reset)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception:
+            logger.debug("rate-limit response headers could not be set", exc_info=True)
         return response

@@ -7,13 +7,12 @@ import re
 import uuid
 from typing import Any
 
-import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.chat import Chat
 from app.models.chatbot import ChatbotFlow, ChatbotSession
-from app.services import ai_service, rag_service
+from app.services import rag_service
 from app.services.ai_provider import AIProviderError, get_ai_provider
 
 logger = logging.getLogger(__name__)

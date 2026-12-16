@@ -5,7 +5,7 @@ from sqlalchemy import Select
 
 
 def tenant_filter(statement: Select[tuple], model: object, organization_id: uuid.UUID) -> Select[tuple]:
-    return statement.where(getattr(model, "organization_id") == organization_id)
+    return statement.where(model.organization_id == organization_id)
 
 
 def assert_same_org(resource_org_id: uuid.UUID, organization_id: uuid.UUID) -> None:

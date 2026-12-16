@@ -1,9 +1,9 @@
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
-import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.redis import get_redis
@@ -13,7 +13,6 @@ from app.models.analytics_event import AnalyticsEvent
 from app.models.chat import Chat
 from app.models.contact import Contact
 from app.models.engage import Goal, GoalAchievement, VisitorWatch
-from app.models.message import Message
 from app.models.proactive_trigger import ProactiveTrigger
 from app.models.session import Session
 from app.services.chat_service import add_message

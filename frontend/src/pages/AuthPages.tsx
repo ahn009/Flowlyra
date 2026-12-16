@@ -126,10 +126,14 @@ function PasswordInput(props: React.InputHTMLAttributes<HTMLInputElement>): JSX.
    Shared: Styled text input (brand focus)
    ──────────────────────────────────────────────── */
 function StyledInput(props: React.InputHTMLAttributes<HTMLInputElement>): JSX.Element {
+  const { className, ...inputProps } = props;
   return (
     <input
-      className="h-11 w-full rounded-xl border border-navy-200 bg-white px-4 text-sm outline-none transition placeholder:text-navy-400 focus:border-[#4F46E5] focus:ring-4 focus:ring-[#4F46E5]/[0.08] dark:border-navy-700 dark:bg-navy-800/60 dark:text-navy-100 dark:placeholder:text-navy-400 dark:focus:border-[#4F46E5] dark:focus:ring-[#4F46E5]/[0.12]"
-      {...props}
+      className={cx(
+        "h-11 w-full rounded-xl border border-navy-200 bg-white px-4 text-sm outline-none transition placeholder:text-navy-400 focus:border-[#4F46E5] focus:ring-4 focus:ring-[#4F46E5]/[0.08] dark:border-navy-700 dark:bg-navy-800/60 dark:text-navy-100 dark:placeholder:text-navy-400 dark:focus:border-[#4F46E5] dark:focus:ring-[#4F46E5]/[0.12]",
+        className,
+      )}
+      {...inputProps}
     />
   );
 }

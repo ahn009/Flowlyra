@@ -4,7 +4,7 @@ import { styles } from "./styles";
 import type { FlowLyraInstance, Message, PreChatData, ProactiveTrigger, SuggestedArticle, VisitorPayload, WidgetHistoryResponse, WidgetInitResponse, WidgetState } from "./types";
 import { I18n, detectLocale } from "./i18n";
 import { play as playSound } from "./sound";
-import { debounce, sessionToken, setSessionToken, trackRouteChanges } from "./utils";
+import { assertWidgetConfig, debounce, sessionToken, setSessionToken, trackRouteChanges } from "./utils";
 import { getVisitorInfo } from "./geoService";
 import { trackPageVisit, startChatSession, getSessionSummary } from "./sessionTracker";
 
@@ -42,7 +42,7 @@ export class Widget implements FlowLyraInstance {
   private lastCampaignId: string | null = null;
 
   constructor(config: typeof window.FlowLyraConfig) {
-    if (!config?.orgSlug) throw new Error("FlowLyraConfig.orgSlug is required");
+    assertWidgetConfig(config);
     this.orgSlug = config.orgSlug;
     this.apiUrl = config.apiUrl ?? "http://localhost:8000";
     const lazy = config.lazy ?? false;

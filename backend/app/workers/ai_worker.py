@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 def get_agent_suggestions(self: Any, chat_id: str, message: str, org_id: str) -> list[str]:
     try:
         return asyncio.run(_run_suggestions(chat_id, message, org_id))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise self.retry(exc=exc, countdown=5) from exc
 
 

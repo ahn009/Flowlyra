@@ -16,7 +16,6 @@ from app.api import (
     auth,
     billing,
     chatbot,
-    channels as channels_api,
     chats,
     contacts,
     ecommerce,
@@ -35,10 +34,11 @@ from app.api import (
     webhooks,
     widget,
 )
+from app.api import channels as channels_api
 from app.config import get_settings
-from app.logging_setup import configure as configure_logging
 from app.db.redis import get_redis
 from app.db.session import get_db
+from app.logging_setup import configure as configure_logging
 from app.middleware.audit_middleware import AuditMiddleware
 from app.middleware.cors_dynamic import DynamicCorsMiddleware
 from app.middleware.csrf import CsrfMiddleware
@@ -106,7 +106,7 @@ def create_fastapi_app() -> FastAPI:
 
     @app.exception_handler(Exception)
     async def problem_details(request: Request, exc: Exception) -> JSONResponse:
-        logging.exception("unhandled error path=%s", request.url.path)
+        logging.getLogger(__name__).exception("unhandled error path=%s", request.url.path)
         detail = "An unexpected error occurred. Please contact support."
         if settings.environment.lower() in {"development", "test", "local"}:
             detail = str(exc)
@@ -154,12 +154,12 @@ def create_fastapi_app() -> FastAPI:
             async with AsyncSessionLocal() as session:
                 await session.execute(text("SELECT 1"))
             checks["db"] = "ok"
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             checks["db"] = "fail"
         try:
             pong = await get_redis().ping()
             checks["redis"] = "ok" if pong else "fail"
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             checks["redis"] = "fail"
         try:
             from app.workers.system_tasks import ping as celery_ping
